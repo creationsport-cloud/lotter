@@ -67,13 +67,27 @@ begin
       raise exception 'เครดิตทดลองต่อชุดต้องอยู่ระหว่าง 1 ถึง 5,000';
     end if;
 
-    item_draw_id := null;
-    begin
-      item_draw_id := nullif(item->>'draw_id', '')::uuid;
-    exception when invalid_text_representation then
+    -- When the site has one accepting draw, it is unambiguous and protects
+    -- members from stale IDs/market labels left in an open ticket modal.
+    select count(*) into global_open_draw_count
+    from public.demo_draws d
+    where d.status = 'open'
+      and (d.closes_at is null or d.closes_at > now());
+    if global_open_draw_count = 1 then
+      select d.id, d.market into item_draw_id, item_market
+      from public.demo_draws d
+      where d.status = 'open'
+        and (d.closes_at is null or d.closes_at > now())
+      limit 1
+      for share;
+    else
       item_draw_id := null;
-    end;
-    if item_draw_id is null then
+      begin
+        item_draw_id := nullif(item->>'draw_id', '')::uuid;
+      exception when invalid_text_representation then
+        item_draw_id := null;
+      end;
+      if item_draw_id is null then
       select d.id, d.market into item_draw_id, item_market
       from public.demo_draws d
       where lower(regexp_replace(btrim(d.market), '[[:space:]]+', '', 'g')) =
@@ -163,8 +177,9 @@ begin
         end if;
       end if;
     end if;
-    if item_draw_id is null then
-      raise exception 'ไม่พบงวดหวยที่กำลังเปิดรับ';
+      if item_draw_id is null then
+        raise exception 'ไม่พบงวดหวยที่กำลังเปิดรับ';
+      end if;
     end if;
 
     normalized_bets := normalized_bets || jsonb_build_array(jsonb_build_object(
