@@ -15,10 +15,10 @@ declare
   item_number text;
   item_amount numeric;
   item_draw_id uuid;
-  item_stale_market text;
+  requested_draw_id uuid;
   item_draw_name text;
   item_draw_date date;
-  active_draw_count integer;
+  matching_draw_count integer;
   global_open_draw_count integer;
   item_count integer;
   normalized_bets jsonb := '[]'::jsonb;
@@ -39,6 +39,7 @@ begin
     if jsonb_typeof(item) <> 'object' then
       raise exception 'ข้อมูลเลขในโพยไม่ถูกต้อง';
     end if;
+
     item_market := btrim(coalesce(item->>'market', ''));
     requested_market := item_market;
     item_type := coalesce(item->>'bet_type', '');
@@ -49,6 +50,7 @@ begin
     exception when others then
       item_draw_date := null;
     end;
+
     if length(item_market) < 2 or length(item_market) > 100 then
       raise exception 'ตลาดหวยไม่ถูกต้อง';
     end if;
@@ -67,128 +69,83 @@ begin
       raise exception 'เครดิตทดลองต่อชุดต้องอยู่ระหว่าง 1 ถึง 5,000';
     end if;
 
-    -- When the site has one accepting draw, it is unambiguous and protects
-    -- members from stale IDs/market labels left in an open ticket modal.
-    select count(*) into global_open_draw_count
-    from public.demo_draws d
-    where d.status = 'open'
-      and (d.closes_at is null or d.closes_at > now());
-    if global_open_draw_count = 1 then
-      select d.id, d.market into item_draw_id, item_market
+    -- Reset per ticket row so a previous selection can never leak into this one.
+    item_draw_id := null;
+    item_market := null;
+    requested_draw_id := null;
+    begin
+      requested_draw_id := nullif(item->>'draw_id', '')::uuid;
+    exception when invalid_text_representation then
+      requested_draw_id := null;
+    end;
+
+    -- The selected draw ID is canonical when it still accepts bets.
+    if requested_draw_id is not null then
+      select d.id, d.market
+        into item_draw_id, item_market
       from public.demo_draws d
-      where d.status = 'open'
+      where d.id = requested_draw_id
+        and d.status = 'open'
         and (d.closes_at is null or d.closes_at > now())
-      limit 1
       for share;
-    else
-      item_draw_id := null;
-      begin
-        item_draw_id := nullif(item->>'draw_id', '')::uuid;
-      exception when invalid_text_representation then
+      if not found then
         item_draw_id := null;
-      end;
-      if item_draw_id is null then
-      select d.id, d.market into item_draw_id, item_market
+        item_market := null;
+      end if;
+    end if;
+
+    -- Recover stale IDs by matching the exact market/round identity first.
+    if item_draw_id is null then
+      select count(*) into matching_draw_count
       from public.demo_draws d
       where lower(regexp_replace(btrim(d.market), '[[:space:]]+', '', 'g')) =
             lower(regexp_replace(btrim(requested_market), '[[:space:]]+', '', 'g'))
         and (item_draw_name = '' or d.draw_name = item_draw_name)
         and (item_draw_date is null or d.draw_date = item_draw_date)
         and d.status = 'open'
-        and (d.closes_at is null or d.closes_at > now())
-      order by d.closes_at asc nulls last, d.draw_date asc
-      limit 1
-      for share;
-    else
-      -- A draw ID is the canonical selection. Use its stored market to avoid
-      -- rejecting a valid draw when a stale client sends an older market label.
-      select d.market into item_market
-      from public.demo_draws d
-      where d.id = item_draw_id
-        and d.status = 'open'
-        and (d.closes_at is null or d.closes_at > now())
-      for share;
-      if not found then
-        -- A draw may have been recreated while a member kept the modal open.
-        -- Resolve that stale ID by the selected market and round identity.
-        select d.market into item_stale_market
+        and (d.closes_at is null or d.closes_at > now());
+
+      if matching_draw_count = 1 then
+        select d.id, d.market into item_draw_id, item_market
         from public.demo_draws d
-        where d.id = item_draw_id;
-        if found and lower(regexp_replace(btrim(item_stale_market), '[[:space:]]+', '', 'g')) =
-            lower(regexp_replace(btrim(requested_market), '[[:space:]]+', '', 'g')) then
-          requested_market := item_stale_market;
-        end if;
-        if item_draw_name <> '' and item_draw_date is not null then
+        where lower(regexp_replace(btrim(d.market), '[[:space:]]+', '', 'g')) =
+              lower(regexp_replace(btrim(requested_market), '[[:space:]]+', '', 'g'))
+          and (item_draw_name = '' or d.draw_name = item_draw_name)
+          and (item_draw_date is null or d.draw_date = item_draw_date)
+          and d.status = 'open'
+          and (d.closes_at is null or d.closes_at > now())
+        order by d.closes_at asc nulls last, d.draw_date asc
+        limit 1
+        for share;
+      elsif matching_draw_count > 1 then
+        raise exception 'ตลาดนี้มีหลายงวดเปิดรับ กรุณาปิดแล้วเลือกงวดอีกครั้ง';
+      else
+        -- Some older pages omit the market/round identity. Only use a global
+        -- fallback when there is exactly one accepting draw, so bets stay unambiguous.
+        select count(*) into global_open_draw_count
+        from public.demo_draws d
+        where d.status = 'open'
+          and (d.closes_at is null or d.closes_at > now());
+
+        if global_open_draw_count = 1 then
           select d.id, d.market into item_draw_id, item_market
           from public.demo_draws d
-          where lower(regexp_replace(btrim(d.market), '[[:space:]]+', '', 'g')) =
-                lower(regexp_replace(btrim(requested_market), '[[:space:]]+', '', 'g'))
-            and d.draw_name = item_draw_name
-            and d.draw_date = item_draw_date
-            and d.status = 'open'
+          where d.status = 'open'
             and (d.closes_at is null or d.closes_at > now())
-          order by d.closes_at asc nulls last
           limit 1
           for share;
+        elsif global_open_draw_count = 0 then
+          raise exception 'ไม่มีงวดเปิดรับในขณะนี้';
+        else
+          raise exception 'ไม่พบงวดหวยที่กำลังเปิดรับ กรุณารีเฟรชแล้วเลือกงวดใหม่';
         end if;
-        if not found then
-          -- Legacy pages may submit only a stale draw ID. Rebind only when
-          -- exactly one accepting draw exists for this market.
-          select count(*) into active_draw_count
-          from public.demo_draws d
-          where lower(regexp_replace(btrim(d.market), '[[:space:]]+', '', 'g')) =
-                lower(regexp_replace(btrim(requested_market), '[[:space:]]+', '', 'g'))
-            and d.status = 'open'
-            and (d.closes_at is null or d.closes_at > now());
-          if active_draw_count = 0 then
-            -- Older clients can send an unrecognized market label. If the
-            -- entire site has exactly one accepting round, bind to that round.
-            select count(*) into global_open_draw_count
-            from public.demo_draws d
-            where d.status = 'open'
-              and (d.closes_at is null or d.closes_at > now());
-            if global_open_draw_count = 1 then
-              select d.id, d.market into item_draw_id, item_market
-              from public.demo_draws d
-              where d.status = 'open'
-                and (d.closes_at is null or d.closes_at > now())
-              limit 1
-              for share;
-            elsif global_open_draw_count > 1 then
-              raise exception 'ข้อมูลตลาดไม่ตรงกันและมีหลายงวดเปิดรับ กรุณาปิดแล้วเลือกงวดอีกครั้ง';
-            else
-              raise exception 'ไม่มีงวดเปิดรับในขณะนี้';
-            end if;
-          elsif active_draw_count = 1 then
-            select d.id, d.market into item_draw_id, item_market
-            from public.demo_draws d
-            where lower(regexp_replace(btrim(d.market), '[[:space:]]+', '', 'g')) =
-                  lower(regexp_replace(btrim(requested_market), '[[:space:]]+', '', 'g'))
-              and d.status = 'open'
-              and (d.closes_at is null or d.closes_at > now())
-            limit 1
-            for share;
-          elsif active_draw_count > 1 then
-            raise exception 'ตลาดนี้มีหลายงวดเปิดรับ กรุณารีเฟรชแล้วเลือกงวดอีกครั้ง';
-          end if;
-        end if;
-        if not found then
-          raise exception 'ไม่พบงวดเปิดรับของตลาดนี้';
-        end if;
-      end if;
-    end if;
-      if item_draw_id is null then
-        raise exception 'ไม่พบงวดหวยที่กำลังเปิดรับ';
       end if;
     end if;
 
     if item_draw_id is null then
-      raise exception 'ไม่พบงวดหวยที่กำลังเปิดรับ';
+      raise exception 'ไม่พบงวดหวยที่กำลังเปิดรับ กรุณารีเฟรชแล้วเลือกงวดใหม่';
     end if;
-    -- Prefer the market selected from the draw query; older clients may only
-    -- supply the market label, so keep it as a non-null fallback.
-    item_market := coalesce(nullif(item_market, ''), nullif(requested_market, ''));
-    if item_market is null then
+    if item_market is null or btrim(item_market) = '' then
       raise exception 'ไม่พบชื่อตลาดสำหรับงวดหวยนี้';
     end if;
 
