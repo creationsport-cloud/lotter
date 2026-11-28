@@ -19,6 +19,7 @@ declare
   item_draw_name text;
   item_draw_date date;
   active_draw_count integer;
+  global_open_draw_count integer;
   item_count integer;
   normalized_bets jsonb := '[]'::jsonb;
 begin
@@ -126,7 +127,24 @@ begin
             and d.status = 'open'
             and (d.closes_at is null or d.closes_at > now());
           if active_draw_count = 0 then
-            raise exception 'ไม่พบงวดเปิดรับของตลาดนี้';
+            -- Older clients can send an unrecognized market label. If the
+            -- entire site has exactly one accepting round, bind to that round.
+            select count(*) into global_open_draw_count
+            from public.demo_draws d
+            where d.status = 'open'
+              and (d.closes_at is null or d.closes_at > now());
+            if global_open_draw_count = 1 then
+              select d.id, d.market into item_draw_id, item_market
+              from public.demo_draws d
+              where d.status = 'open'
+                and (d.closes_at is null or d.closes_at > now())
+              limit 1
+              for share;
+            elsif global_open_draw_count > 1 then
+              raise exception 'ข้อมูลตลาดไม่ตรงกันและมีหลายงวดเปิดรับ กรุณาปิดแล้วเลือกงวดอีกครั้ง';
+            else
+              raise exception 'ไม่มีงวดเปิดรับในขณะนี้';
+            end if;
           elsif active_draw_count = 1 then
             select d.id, d.market into item_draw_id, item_market
             from public.demo_draws d
