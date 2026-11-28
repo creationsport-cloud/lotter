@@ -15,6 +15,7 @@ declare
   item_number text;
   item_amount numeric;
   item_draw_id uuid;
+  item_stale_market text;
   item_draw_name text;
   item_draw_date date;
   active_draw_count integer;
@@ -74,7 +75,8 @@ begin
     if item_draw_id is null then
       select d.id, d.market into item_draw_id, item_market
       from public.demo_draws d
-      where d.market = requested_market
+      where lower(regexp_replace(btrim(d.market), '[[:space:]]+', '', 'g')) =
+            lower(regexp_replace(btrim(requested_market), '[[:space:]]+', '', 'g'))
         and (item_draw_name = '' or d.draw_name = item_draw_name)
         and (item_draw_date is null or d.draw_date = item_draw_date)
         and d.status = 'open'
@@ -94,10 +96,18 @@ begin
       if not found then
         -- A draw may have been recreated while a member kept the modal open.
         -- Resolve that stale ID by the selected market and round identity.
+        select d.market into item_stale_market
+        from public.demo_draws d
+        where d.id = item_draw_id;
+        if found and lower(regexp_replace(btrim(item_stale_market), '[[:space:]]+', '', 'g')) =
+            lower(regexp_replace(btrim(requested_market), '[[:space:]]+', '', 'g')) then
+          requested_market := item_stale_market;
+        end if;
         if item_draw_name <> '' and item_draw_date is not null then
           select d.id, d.market into item_draw_id, item_market
           from public.demo_draws d
-          where d.market = requested_market
+          where lower(regexp_replace(btrim(d.market), '[[:space:]]+', '', 'g')) =
+                lower(regexp_replace(btrim(requested_market), '[[:space:]]+', '', 'g'))
             and d.draw_name = item_draw_name
             and d.draw_date = item_draw_date
             and d.status = 'open'
@@ -111,7 +121,8 @@ begin
           -- exactly one accepting draw exists for this market.
           select count(*) into active_draw_count
           from public.demo_draws d
-          where d.market = requested_market
+          where lower(regexp_replace(btrim(d.market), '[[:space:]]+', '', 'g')) =
+                lower(regexp_replace(btrim(requested_market), '[[:space:]]+', '', 'g'))
             and d.status = 'open'
             and (d.closes_at is null or d.closes_at > now());
           if active_draw_count = 0 then
@@ -119,7 +130,8 @@ begin
           elsif active_draw_count = 1 then
             select d.id, d.market into item_draw_id, item_market
             from public.demo_draws d
-            where d.market = requested_market
+            where lower(regexp_replace(btrim(d.market), '[[:space:]]+', '', 'g')) =
+                  lower(regexp_replace(btrim(requested_market), '[[:space:]]+', '', 'g'))
               and d.status = 'open'
               and (d.closes_at is null or d.closes_at > now())
             limit 1
