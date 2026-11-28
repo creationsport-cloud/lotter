@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1020">
+<title>เลขดี | เข้าสู่ระบบผู้ดูแล</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap');
+:root{--bg:#0b1020;--panel:#121a2d;--line:#25334f;--text:#f3f6ff;--muted:#95a3bd;--gold:#f6c75e}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#243553 0,transparent 38%),var(--bg);font:14px 'IBM Plex Sans Thai',sans-serif;color:var(--text);display:flex;flex-direction:column}
+.top{height:68px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid #1e2a42;background:#0b1020ad}.brand{font-size:20px;font-weight:700;text-decoration:none;color:#fff;display:flex;align-items:center;gap:10px}.mark{width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:linear-gradient(145deg,#ffe18c,#d99722);color:#192237}
+.main{flex:1;display:grid;place-items:center;padding:28px 18px}.card{width:min(430px,100%);background:linear-gradient(155deg,#16223a,#11192a);border:1px solid #2b3b58;border-radius:19px;padding:26px;box-shadow:0 26px 90px #0005}.eyebrow{display:inline-flex;align-items:center;gap:7px;color:#f6d47a;background:#3d3420;border:1px solid #705c32;border-radius:999px;padding:5px 10px;font-size:11px;margin-bottom:15px}
+h1{font-size:22px;margin:0 0 5px}.sub{color:var(--muted);margin:0 0 21px;font-size:12px;line-height:1.7}.form{display:grid;gap:14px}.field{display:grid;gap:6px;color:#bdc8da;font-size:12px}.input{width:100%;background:#0c1525;color:#fff;border:1px solid #34445f;border-radius:9px;padding:11px 12px;outline:none}.input:focus{border-color:#7caeff}.input::placeholder{color:#70809c}.password{position:relative}.password .input{padding-right:70px}.toggle{position:absolute;right:8px;top:6px;background:none;border:0;color:#9cabc3;font:inherit;font-size:11px;padding:6px;cursor:pointer}
+.submit{width:100%;border:0;border-radius:10px;padding:12px;background:linear-gradient(135deg,#f7d67a,#e8ad3d);font:inherit;font-weight:700;color:#1c2435;cursor:pointer}.submit:disabled{opacity:.55;cursor:wait}.message{display:none;border-radius:9px;padding:10px 12px;font-size:12px;line-height:1.5;margin:0 0 14px}.message.show{display:block}.message.error{background:#3d202a;border:1px solid #71404a;color:#ffc2ca}.message.success{background:#17372e;border:1px solid #2f7058;color:#b7f5d9}
+.hint{border-top:1px solid #29364d;margin-top:19px;padding-top:13px;text-align:center;color:#8190a8;font-size:11px;line-height:1.7}.links{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;margin-top:18px}.links a{color:#aebbd0;text-decoration:none;font-size:12px}.links a:hover{color:var(--gold)}.footer{text-align:center;color:#66748c;font-size:10px;margin-top:20px}
+</style>
+</head>
+<body>
+<header class="top"><a class="brand" href="./"><span class="mark">ล</span>เลขดี</a></header>
+<main class="main"><section class="card" aria-labelledby="pageTitle">
+  <div class="eyebrow">▣ สำหรับผู้ดูแลระบบ</div><div id="notice" class="message" role="status" aria-live="polite"></div>
+  <h1 id="pageTitle">เข้าสู่ระบบแอดมิน</h1><p class="sub">ใช้บัญชีผู้ดูแลที่ได้รับอนุมัติ เพื่อเข้าสู่หลังบ้านจัดการสมาชิกและรายการทดลอง</p>
+  <form class="form" id="loginForm">
+    <label class="field">Username<input class="input" name="username" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" placeholder="ชื่อผู้ใช้แอดมิน" required></label>
+    <label class="field">Password<div class="password"><input class="input" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" placeholder="รหัสผ่าน" required><button class="toggle" type="button" onclick="togglePass(this)">แสดง</button></div></label>
+    <button class="submit" type="submit">เข้าสู่ระบบแอดมิน</button>
+  </form>
+  <div class="hint">หน้านี้ไม่มีการสมัครสมาชิก<br>ระบบจะตรวจสิทธิ์ผู้ดูแลอีกครั้งก่อนแสดงข้อมูลหลังบ้าน</div>
+  <nav class="links" aria-label="ลิงก์เพิ่มเติม"><a href="./admin.html">กลับหน้าหลังบ้าน</a><a href="./auth.html">เข้าสู่ระบบสมาชิก</a></nav>
+  <div class="footer">© เลขดี · ระบบผู้ดูแล</div>
+</section></main>
+<script>
+const FUNCTION_URL='https://dzbjqmclvgkmrzxkotib.supabase.co/functions/v1/account-auth';
+const PUBLIC_KEY='sb_publishable_FwRB3uceWwMrsDvirFz5yg_wAUW99xO';
+function message(text,type='success'){const e=document.getElementById('notice');e.textContent=text;e.className='message show '+type}
+function togglePass(btn){const input=btn.parentElement.querySelector('input');input.type=input.type==='password'?'text':'password';btn.textContent=input.type==='password'?'แสดง':'ซ่อน'}
+async function submit(form){const notice=document.getElementById('notice');notice.className='message';notice.textContent='';const fields=new FormData(form),username=String(fields.get('username')).trim().toLowerCase(),password=String(fields.get('password'));if(!/^[a-z0-9_]{3,24}$/.test(username))return message('Username ต้องมี 3–24 ตัว ใช้ a-z, 0-9 หรือ _','error');if(password.length<8)return message('Password ต้องมีอย่างน้อย 8 ตัวอักษร','error');const button=form.querySelector('.submit');button.disabled=true;button.textContent='กำลังตรวจสอบบัญชี…';try{const response=await fetch(FUNCTION_URL,{method:'POST',headers:{'Content-Type':'application/json',apikey:PUBLIC_KEY},body:JSON.stringify({action:'login',username,password})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'เข้าสู่ระบบไม่สำเร็จ กรุณาตรวจสอบข้อมูล');sessionStorage.setItem('lekdee-session',JSON.stringify(data));message('เข้าสู่ระบบแล้ว กำลังตรวจสิทธิ์ผู้ดูแล…');location.href='./admin.html'}catch(error){message(error.message||'ระบบขัดข้อง กรุณาลองใหม่','error');button.disabled=false;button.textContent='เข้าสู่ระบบแอดมิน'}}
+document.getElementById('loginForm').addEventListener('submit',event=>{event.preventDefault();submit(event.currentTarget)});
+</script>
+</body>
+</html>
