@@ -7,7 +7,6 @@ const corsHeaders = {
 const projectUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const publicKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!;
-const markets = new Set(["หวยไทย", "หวยลาว", "หวยฮานอย", "หวยมาเล"]);
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -30,8 +29,8 @@ async function readAdmin(userId: string) {
   const [membersResponse, betsResponse, drawsResponse, requestsResponse] = await Promise.all([
     fetch(`${projectUrl}/rest/v1/profiles?select=id,username,display_name,created_at,demo_balance&order=created_at.desc&limit=1000`, { headers }),
     fetch(`${projectUrl}/rest/v1/demo_bets?select=id,user_id,market,bet_type,number,amount,status,created_at&order=created_at.desc&limit=1000`, { headers }),
-    fetch(`${projectUrl}/rest/v1/demo_draws?select=id,market,draw_name,draw_date,closes_at,status,result_three,result_two,created_at&order=draw_date.desc&limit=500`, { headers }),
-    fetch(`${projectUrl}/rest/v1/demo_credit_requests?select=id,user_id,request_type,amount,status,created_at,reviewed_at&order=created_at.desc&limit=500`, { headers }),
+    fetch(`${projectUrl}/rest/v1/demo_draws?select=id,market,draw_name,draw_date,closes_at,status,result_three,result_two,result_full,created_at&order=draw_date.desc&limit=500`, { headers }),
+    fetch(`${projectUrl}/rest/v1/demo_credit_requests?select=id,user_id,request_type,amount,status,transfer_time,proof_path,created_at,reviewed_at&order=created_at.desc&limit=500`, { headers }),
   ]);
   if (![membersResponse, betsResponse, drawsResponse, requestsResponse].every((response) => response.ok)) {
     return json({ error: "อ่านข้อมูลหลังบ้านไม่สำเร็จ" }, 500);
@@ -39,20 +38,34 @@ async function readAdmin(userId: string) {
   const [members, bets, draws, creditRequests] = await Promise.all([
     membersResponse.json(), betsResponse.json(), drawsResponse.json(), requestsResponse.json(),
   ]);
+  await Promise.all(creditRequests.map(async (creditRequest: Record<string, unknown>) => {
+    if (creditRequest.request_type !== "deposit" || typeof creditRequest.proof_path !== "string") return;
+    const response = await fetch(`${projectUrl}/storage/v1/object/sign/deposit-proofs/${creditRequest.proof_path.split("/").map(encodeURIComponent).join("/")}`, {
+      method: "POST",
+      headers: serviceHeaders(),
+      body: JSON.stringify({ expiresIn: 600 }),
+    });
+    if (!response.ok) return;
+    const signed = await response.json().catch(() => ({}));
+    if (typeof signed.signedURL === "string") creditRequest.proof_url = signed.signedURL.startsWith("http") ? signed.signedURL : `${projectUrl}/storage/v1${signed.signedURL}`;
+  }));
   return json({ members, bets, draws, creditRequests, adminId: userId });
 }
 
 async function saveDraw(body: Record<string, unknown>) {
   const id = typeof body.id === "string" ? body.id : "";
-  const market = String(body.market ?? "");
+  const market = String(body.market ?? "").trim();
   const drawName = String(body.draw_name ?? "").trim();
   const drawDate = String(body.draw_date ?? "");
   const closesAt = body.closes_at ? String(body.closes_at) : null;
   const status = String(body.status ?? "open");
   const resultThree = body.result_three ? String(body.result_three) : null;
   const resultTwo = body.result_two ? String(body.result_two) : null;
+  const resultFull = body.result_full ? String(body.result_full) : null;
   if (id && !/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "รหัสงวดไม่ถูกต้อง" }, 400);
-  if (!markets.has(market)) return json({ error: "กรุณาเลือกตลาดหวยให้ถูกต้อง" }, 400);
+  if (market.length < 2 || market.length > 60 || /[\u0000-\u001f\u007f]/.test(market)) {
+    return json({ error: "ชื่อหวยต้องมี 2–60 ตัวอักษรและไม่มีอักขระควบคุม" }, 400);
+  }
   if (drawName.length < 2 || drawName.length > 100) return json({ error: "ชื่องวดต้องมี 2–100 ตัวอักษร" }, 400);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(drawDate) || Number.isNaN(Date.parse(`${drawDate}T00:00:00Z`))) {
     return json({ error: "วันที่งวดไม่ถูกต้อง" }, 400);
@@ -60,12 +73,13 @@ async function saveDraw(body: Record<string, unknown>) {
   if (!["open", "closed", "resulted"].includes(status)) return json({ error: "สถานะงวดไม่ถูกต้อง" }, 400);
   if (resultThree && !/^\d{3}$/.test(resultThree)) return json({ error: "ผลสามตัวต้องเป็นตัวเลข 3 หลัก" }, 400);
   if (resultTwo && !/^\d{2}$/.test(resultTwo)) return json({ error: "ผลสองตัวต้องเป็นตัวเลข 2 หลัก" }, 400);
-  if (status === "resulted" && (!resultThree || !resultTwo)) {
-    return json({ error: "กรุณากรอกผลสามตัวและสองตัวก่อนปิดผล" }, 400);
+  if (resultFull && !/^\d{6}$/.test(resultFull)) return json({ error: "ผลเลขชุดต้องเป็นตัวเลข 6 หลัก" }, 400);
+  if (status === "resulted" && !resultThree && !resultTwo && !resultFull) {
+    return json({ error: "กรุณากรอกผลรางวัลอย่างน้อยหนึ่งประเภทก่อนปิดผล" }, 400);
   }
   const values = {
     market, draw_name: drawName, draw_date: drawDate, closes_at: closesAt,
-    status, result_three: resultThree, result_two: resultTwo,
+    status, result_three: resultThree, result_two: resultTwo, result_full: resultFull,
   };
   const url = id
     ? `${projectUrl}/rest/v1/demo_draws?id=eq.${encodeURIComponent(id)}`
@@ -135,3 +149,4 @@ Deno.serve(async (request) => {
 
   return json({ error: "ไม่รู้จักคำสั่งนี้" }, 400);
 });
+

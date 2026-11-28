@@ -15,7 +15,7 @@ Deno.serve(async (request) => {
     });
   }
   const response = await fetch(
-    `${projectUrl}/rest/v1/demo_draws?select=id,market,draw_name,draw_date,closes_at,status,result_three,result_two&order=draw_date.asc&limit=500`,
+    `${projectUrl}/rest/v1/demo_draws?select=id,market,draw_name,draw_date,closes_at,status,result_three,result_two,result_full&order=draw_date.asc&limit=500`,
     { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } },
   );
   if (!response.ok) {
@@ -24,20 +24,24 @@ Deno.serve(async (request) => {
     });
   }
   const rows = await response.json();
+  const serverTime = new Date().toISOString();
   const payload = {
+    server_time: serverTime,
     configured: rows.length > 0,
-    draws: rows.filter((draw: { status: string }) => draw.status === "open")
+    draws: rows.filter((draw: { status: string; closes_at: string | null }) =>
+      draw.status === "open" && (!draw.closes_at || Date.parse(draw.closes_at) > Date.now()))
       .map((draw: Record<string, unknown>) => ({
         id: draw.id, market: draw.market, draw_name: draw.draw_name,
-        draw_date: draw.draw_date, closes_at: draw.closes_at,
+        draw_date: draw.draw_date, closes_at: draw.closes_at, status: draw.status,
       })),
     results: rows.filter((draw: { status: string }) => draw.status === "resulted")
       .map((draw: Record<string, unknown>) => ({
         market: draw.market, draw_name: draw.draw_name,
-        result_three: draw.result_three, result_two: draw.result_two,
+        result_three: draw.result_three, result_two: draw.result_two, result_full: draw.result_full,
       })),
   };
   return new Response(JSON.stringify(payload), {
-    headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "public, max-age=30" },
+    headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0" },
   });
 });
+
