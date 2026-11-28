@@ -24,9 +24,12 @@ Deno.serve(async (request) => {
     });
   }
   const rows = await response.json();
+  const serverTime = new Date().toISOString();
   const payload = {
+    server_time: serverTime,
     configured: rows.length > 0,
-    draws: rows.filter((draw: { status: string }) => draw.status === "open")
+    draws: rows.filter((draw: { status: string; closes_at: string | null }) =>
+      draw.status === "open" && (!draw.closes_at || Date.parse(draw.closes_at) > Date.now()))
       .map((draw: Record<string, unknown>) => ({
         id: draw.id, market: draw.market, draw_name: draw.draw_name,
         draw_date: draw.draw_date, closes_at: draw.closes_at, status: draw.status,
