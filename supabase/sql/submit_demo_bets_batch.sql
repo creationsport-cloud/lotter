@@ -13,7 +13,9 @@ declare
   item_type text;
   item_number text;
   item_amount numeric;
+  item_draw_id uuid;
   item_count integer;
+  normalized_bets jsonb := '[]'::jsonb;
 begin
   if auth.uid() is null then
     raise exception 'กรุณาเข้าสู่ระบบ';
@@ -51,6 +53,45 @@ begin
     if item_amount is null or item_amount < 1 or item_amount > 5000 then
       raise exception 'เครดิตทดลองต่อชุดต้องอยู่ระหว่าง 1 ถึง 5,000';
     end if;
+
+    item_draw_id := null;
+    begin
+      item_draw_id := nullif(item->>'draw_id', '')::uuid;
+    exception when invalid_text_representation then
+      item_draw_id := null;
+    end;
+    if item_draw_id is null then
+      select d.id into item_draw_id
+      from public.demo_draws d
+      where d.market = item_market
+        and d.status = 'open'
+        and (d.closes_at is null or d.closes_at > now())
+      order by d.closes_at asc nulls last, d.draw_date asc
+      limit 1
+      for share;
+    else
+      perform 1
+      from public.demo_draws d
+      where d.id = item_draw_id
+        and d.market = item_market
+        and d.status = 'open'
+        and (d.closes_at is null or d.closes_at > now())
+      for share;
+      if not found then
+        raise exception 'งวดหวยนี้ปิดรับแล้วหรือไม่ตรงกับตลาด';
+      end if;
+    end if;
+    if item_draw_id is null then
+      raise exception 'ไม่พบงวดหวยที่กำลังเปิดรับ';
+    end if;
+
+    normalized_bets := normalized_bets || jsonb_build_array(jsonb_build_object(
+      'draw_id', item_draw_id,
+      'market', item_market,
+      'bet_type', item_type,
+      'number', item_number,
+      'amount', item_amount
+    ));
     total_amount := total_amount + item_amount;
   end loop;
 
@@ -62,9 +103,9 @@ begin
     raise exception 'เครดิตทดลองคงเหลือไม่พอ';
   end if;
 
-  insert into public.demo_bets (user_id, market, bet_type, number, amount, status)
-  select auth.uid(), btrim(entry->>'market'), entry->>'bet_type', entry->>'number', (entry->>'amount')::numeric, 'pending'
-  from jsonb_array_elements(p_bets) as entries(entry);
+  insert into public.demo_bets (user_id, draw_id, market, bet_type, number, amount, status)
+  select auth.uid(), (entry->>'draw_id')::uuid, entry->>'market', entry->>'bet_type', entry->>'number', (entry->>'amount')::numeric, 'pending'
+  from jsonb_array_elements(normalized_bets) as entries(entry);
 
   return jsonb_build_object(
     'bets_count', item_count,
