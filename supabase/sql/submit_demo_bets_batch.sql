@@ -10,10 +10,13 @@ declare
   total_amount numeric := 0;
   item jsonb;
   item_market text;
+  requested_market text;
   item_type text;
   item_number text;
   item_amount numeric;
   item_draw_id uuid;
+  item_draw_name text;
+  item_draw_date date;
   item_count integer;
   normalized_bets jsonb := '[]'::jsonb;
 begin
@@ -34,8 +37,15 @@ begin
       raise exception 'ข้อมูลเลขในโพยไม่ถูกต้อง';
     end if;
     item_market := btrim(coalesce(item->>'market', ''));
+    requested_market := item_market;
     item_type := coalesce(item->>'bet_type', '');
     item_number := coalesce(item->>'number', '');
+    item_draw_name := btrim(coalesce(item->>'draw_name', ''));
+    begin
+      item_draw_date := nullif(item->>'draw_date', '')::date;
+    exception when others then
+      item_draw_date := null;
+    end;
     if length(item_market) < 2 or length(item_market) > 100 then
       raise exception 'ตลาดหวยไม่ถูกต้อง';
     end if;
@@ -61,9 +71,11 @@ begin
       item_draw_id := null;
     end;
     if item_draw_id is null then
-      select d.id into item_draw_id
+      select d.id, d.market into item_draw_id, item_market
       from public.demo_draws d
-      where d.market = item_market
+      where d.market = requested_market
+        and (item_draw_name = '' or d.draw_name = item_draw_name)
+        and (item_draw_date is null or d.draw_date = item_draw_date)
         and d.status = 'open'
         and (d.closes_at is null or d.closes_at > now())
       order by d.closes_at asc nulls last, d.draw_date asc
@@ -79,7 +91,23 @@ begin
         and (d.closes_at is null or d.closes_at > now())
       for share;
       if not found then
-        raise exception 'งวดหวยนี้ปิดรับแล้วหรือไม่ตรงกับตลาด';
+        -- A draw may have been recreated while a member kept the modal open.
+        -- Resolve that stale ID by the selected market and round identity.
+        if item_draw_name <> '' and item_draw_date is not null then
+          select d.id, d.market into item_draw_id, item_market
+          from public.demo_draws d
+          where d.market = requested_market
+            and d.draw_name = item_draw_name
+            and d.draw_date = item_draw_date
+            and d.status = 'open'
+            and (d.closes_at is null or d.closes_at > now())
+          order by d.closes_at asc nulls last
+          limit 1
+          for share;
+        end if;
+        if not found then
+          raise exception 'งวดหวยนี้ปิดรับแล้วหรือไม่ตรงกับตลาด';
+        end if;
       end if;
     end if;
     if item_draw_id is null then
