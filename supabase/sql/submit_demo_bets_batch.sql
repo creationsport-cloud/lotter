@@ -39,7 +39,7 @@ begin
     if length(item_market) < 2 or length(item_market) > 100 then
       raise exception 'ตลาดหวยไม่ถูกต้อง';
     end if;
-    if item_type not in ('สองตัว', 'สามตัว', 'วิ่งบน', 'วิ่งล่าง', 'กลับเลข', 'เลขชุด') then
+    if item_type not in ('สองตัว', 'สองตัวบน', 'สองตัวล่าง', 'สามตัว', 'วิ่งบน', 'วิ่งล่าง', 'กลับเลข', 'เลขชุด') then
       raise exception 'ประเภทเลขไม่ถูกต้อง';
     end if;
     if item_number !~ '^[0-9]{1,6}$' then
