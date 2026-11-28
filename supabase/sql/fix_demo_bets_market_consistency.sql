@@ -182,6 +182,15 @@ begin
       end if;
     end if;
 
+    -- Always take the persisted market from the resolved draw ID before
+    -- building the insert payload, never from a stale client field.
+    select d.market into item_market
+    from public.demo_draws d
+    where d.id = item_draw_id;
+    if not found or item_market is null then
+      raise exception 'อ่านตลาดจากงวดหวยไม่สำเร็จ กรุณาเลือกงวดอีกครั้ง';
+    end if;
+
     normalized_bets := normalized_bets || jsonb_build_array(jsonb_build_object(
       'draw_id', item_draw_id,
       'market', item_market,
