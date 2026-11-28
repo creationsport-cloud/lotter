@@ -37,7 +37,7 @@
         <section class="card" id="draws"><div class="card-head"><div><h2>จัดการรอบหวย</h2><div class="foot">เพิ่มหรือแก้ไขงวดและบันทึกผลตัวอย่าง</div></div><button class="small-button" id="newDrawButton">＋ เพิ่มงวด</button></div>
           <form id="drawForm" class="form-grid hidden">
             <input type="hidden" id="drawId">
-            <label class="field">ตลาด<select id="drawMarket" class="select" required><option>หวยไทย</option><option>หวยลาว</option><option>หวยฮานอย</option><option>หวยมาเล</option></select></label>
+            <label class="field">ชื่อหวย<input id="drawMarket" class="input" list="drawMarketOptions" minlength="2" maxlength="60" autocomplete="off" placeholder="เช่น หวยพิเศษ" required><datalist id="drawMarketOptions"><option value="หวยไทย"><option value="หวยลาว"><option value="หวยฮานอย"><option value="หวยมาเล"></datalist></label>
             <label class="field">ชื่องวด<input id="drawName" class="input" maxlength="100" required placeholder="เช่น งวด 1 ธันวาคม"></label>
             <label class="field">วันที่งวด<input id="drawDate" class="input" type="date" required></label>
             <label class="field">เวลาปิดรับ<input id="drawClosesAt" class="input" type="datetime-local"></label>
