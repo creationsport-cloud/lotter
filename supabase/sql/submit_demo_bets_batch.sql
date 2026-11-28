@@ -70,10 +70,11 @@ begin
       limit 1
       for share;
     else
-      perform 1
+      -- A draw ID is the canonical selection. Use its stored market to avoid
+      -- rejecting a valid draw when a stale client sends an older market label.
+      select d.market into item_market
       from public.demo_draws d
       where d.id = item_draw_id
-        and d.market = item_market
         and d.status = 'open'
         and (d.closes_at is null or d.closes_at > now())
       for share;
