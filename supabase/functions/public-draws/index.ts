@@ -29,7 +29,7 @@ Deno.serve(async (request) => {
     draws: rows.filter((draw: { status: string }) => draw.status === "open")
       .map((draw: Record<string, unknown>) => ({
         id: draw.id, market: draw.market, draw_name: draw.draw_name,
-        draw_date: draw.draw_date, closes_at: draw.closes_at,
+        draw_date: draw.draw_date, closes_at: draw.closes_at, status: draw.status,
       })),
     results: rows.filter((draw: { status: string }) => draw.status === "resulted")
       .map((draw: Record<string, unknown>) => ({
