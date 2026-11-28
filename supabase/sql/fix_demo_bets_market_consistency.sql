@@ -1,0 +1,121 @@
+-- Atomically saves one demo ticket containing multiple number selections.
+create or replace function public.submit_demo_bets_batch(p_bets jsonb)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = pg_catalog, public
+as $$
+declare
+  member_balance numeric;
+  total_amount numeric := 0;
+  item jsonb;
+  item_market text;
+  item_type text;
+  item_number text;
+  item_amount numeric;
+  item_draw_id uuid;
+  item_count integer;
+  normalized_bets jsonb := '[]'::jsonb;
+begin
+  if auth.uid() is null then
+    raise exception 'กรุณาเข้าสู่ระบบ';
+  end if;
+  if p_bets is null or jsonb_typeof(p_bets) <> 'array' then
+    raise exception 'ข้อมูลโพยไม่ถูกต้อง';
+  end if;
+  item_count := jsonb_array_length(p_bets);
+  if item_count < 1 or item_count > 50 then
+    raise exception 'โพยต้องมี 1 ถึง 50 ชุด';
+  end if;
+
+  for item in select value from jsonb_array_elements(p_bets) as entries(value)
+  loop
+    if jsonb_typeof(item) <> 'object' then
+      raise exception 'ข้อมูลเลขในโพยไม่ถูกต้อง';
+    end if;
+    item_market := btrim(coalesce(item->>'market', ''));
+    item_type := coalesce(item->>'bet_type', '');
+    item_number := coalesce(item->>'number', '');
+    if length(item_market) < 2 or length(item_market) > 100 then
+      raise exception 'ตลาดหวยไม่ถูกต้อง';
+    end if;
+    if item_type not in ('สองตัว', 'สองตัวบน', 'สองตัวล่าง', 'สามตัว', 'วิ่งบน', 'วิ่งล่าง', 'กลับเลข', 'เลขชุด') then
+      raise exception 'ประเภทเลขไม่ถูกต้อง';
+    end if;
+    if item_number !~ '^[0-9]{1,6}$' then
+      raise exception 'เลขต้องเป็นตัวเลข 1 ถึง 6 หลัก';
+    end if;
+    begin
+      item_amount := (item->>'amount')::numeric;
+    exception when others then
+      raise exception 'จำนวนเครดิตไม่ถูกต้อง';
+    end;
+    if item_amount is null or item_amount < 1 or item_amount > 5000 then
+      raise exception 'เครดิตทดลองต่อชุดต้องอยู่ระหว่าง 1 ถึง 5,000';
+    end if;
+
+    item_draw_id := null;
+    begin
+      item_draw_id := nullif(item->>'draw_id', '')::uuid;
+    exception when invalid_text_representation then
+      item_draw_id := null;
+    end;
+    if item_draw_id is null then
+      select d.id into item_draw_id
+      from public.demo_draws d
+      where d.market = item_market
+        and d.status = 'open'
+        and (d.closes_at is null or d.closes_at > now())
+      order by d.closes_at asc nulls last, d.draw_date asc
+      limit 1
+      for share;
+    else
+      -- A draw ID is the canonical selection. Use its stored market to avoid
+      -- rejecting a valid draw when a stale client sends an older market label.
+      select d.market into item_market
+      from public.demo_draws d
+      where d.id = item_draw_id
+        and d.status = 'open'
+        and (d.closes_at is null or d.closes_at > now())
+      for share;
+      if not found then
+        raise exception 'งวดหวยนี้ปิดรับแล้วหรือไม่ตรงกับตลาด';
+      end if;
+    end if;
+    if item_draw_id is null then
+      raise exception 'ไม่พบงวดหวยที่กำลังเปิดรับ';
+    end if;
+
+    normalized_bets := normalized_bets || jsonb_build_array(jsonb_build_object(
+      'draw_id', item_draw_id,
+      'market', item_market,
+      'bet_type', item_type,
+      'number', item_number,
+      'amount', item_amount
+    ));
+    total_amount := total_amount + item_amount;
+  end loop;
+
+  update public.profiles
+  set demo_balance = demo_balance - total_amount
+  where id = auth.uid() and demo_balance >= total_amount
+  returning demo_balance into member_balance;
+  if not found then
+    raise exception 'เครดิตทดลองคงเหลือไม่พอ';
+  end if;
+
+  insert into public.demo_bets (user_id, draw_id, market, bet_type, number, amount, status)
+  select auth.uid(), (entry->>'draw_id')::uuid, entry->>'market', entry->>'bet_type', entry->>'number', (entry->>'amount')::numeric, 'pending'
+  from jsonb_array_elements(normalized_bets) as entries(entry);
+
+  return jsonb_build_object(
+    'bets_count', item_count,
+    'total_amount', total_amount,
+    'demo_balance', member_balance
+  );
+end;
+$$;
+
+revoke all on function public.submit_demo_bets_batch(jsonb) from public, anon;
+grant execute on function public.submit_demo_bets_batch(jsonb) to authenticated;
+
