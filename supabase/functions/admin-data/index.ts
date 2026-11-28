@@ -7,7 +7,6 @@ const corsHeaders = {
 const projectUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const publicKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!;
-const markets = new Set(["หวยไทย", "หวยลาว", "หวยฮานอย", "หวยมาเล"]);
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -55,7 +54,7 @@ async function readAdmin(userId: string) {
 
 async function saveDraw(body: Record<string, unknown>) {
   const id = typeof body.id === "string" ? body.id : "";
-  const market = String(body.market ?? "");
+  const market = String(body.market ?? "").trim();
   const drawName = String(body.draw_name ?? "").trim();
   const drawDate = String(body.draw_date ?? "");
   const closesAt = body.closes_at ? String(body.closes_at) : null;
@@ -64,7 +63,9 @@ async function saveDraw(body: Record<string, unknown>) {
   const resultTwo = body.result_two ? String(body.result_two) : null;
   const resultFull = body.result_full ? String(body.result_full) : null;
   if (id && !/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "รหัสงวดไม่ถูกต้อง" }, 400);
-  if (!markets.has(market)) return json({ error: "กรุณาเลือกตลาดหวยให้ถูกต้อง" }, 400);
+  if (market.length < 2 || market.length > 60 || /[\u0000-\u001f\u007f]/.test(market)) {
+    return json({ error: "ชื่อหวยต้องมี 2–60 ตัวอักษรและไม่มีอักขระควบคุม" }, 400);
+  }
   if (drawName.length < 2 || drawName.length > 100) return json({ error: "ชื่องวดต้องมี 2–100 ตัวอักษร" }, 400);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(drawDate) || Number.isNaN(Date.parse(`${drawDate}T00:00:00Z`))) {
     return json({ error: "วันที่งวดไม่ถูกต้อง" }, 400);
