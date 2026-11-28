@@ -17,6 +17,7 @@ declare
   item_draw_id uuid;
   item_draw_name text;
   item_draw_date date;
+  active_draw_count integer;
   item_count integer;
   normalized_bets jsonb := '[]'::jsonb;
 begin
@@ -106,7 +107,29 @@ begin
           for share;
         end if;
         if not found then
-          raise exception 'งวดหวยนี้ปิดรับแล้วหรือไม่ตรงกับตลาด';
+          -- Legacy pages may submit only a stale draw ID. Rebind only when
+          -- exactly one accepting draw exists for this market.
+          select count(*) into active_draw_count
+          from public.demo_draws d
+          where d.market = requested_market
+            and d.status = 'open'
+            and (d.closes_at is null or d.closes_at > now());
+          if active_draw_count = 0 then
+            raise exception 'ไม่พบงวดเปิดรับของตลาดนี้';
+          elsif active_draw_count = 1 then
+            select d.id, d.market into item_draw_id, item_market
+            from public.demo_draws d
+            where d.market = requested_market
+              and d.status = 'open'
+              and (d.closes_at is null or d.closes_at > now())
+            limit 1
+            for share;
+          elsif active_draw_count > 1 then
+            raise exception 'ตลาดนี้มีหลายงวดเปิดรับ กรุณารีเฟรชแล้วเลือกงวดอีกครั้ง';
+          end if;
+        end if;
+        if not found then
+          raise exception 'ไม่พบงวดเปิดรับของตลาดนี้';
         end if;
       end if;
     end if;
