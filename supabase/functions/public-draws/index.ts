@@ -15,7 +15,7 @@ Deno.serve(async (request) => {
     });
   }
   const response = await fetch(
-    `${projectUrl}/rest/v1/demo_draws?select=id,market,draw_name,draw_date,closes_at,status,result_three,result_two&order=draw_date.asc&limit=500`,
+    `${projectUrl}/rest/v1/demo_draws?select=id,market,draw_name,draw_date,closes_at,status,result_three,result_two,result_full&order=draw_date.asc&limit=500`,
     { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } },
   );
   if (!response.ok) {
@@ -34,10 +34,11 @@ Deno.serve(async (request) => {
     results: rows.filter((draw: { status: string }) => draw.status === "resulted")
       .map((draw: Record<string, unknown>) => ({
         market: draw.market, draw_name: draw.draw_name,
-        result_three: draw.result_three, result_two: draw.result_two,
+        result_three: draw.result_three, result_two: draw.result_two, result_full: draw.result_full,
       })),
   };
   return new Response(JSON.stringify(payload), {
     headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "public, max-age=30" },
   });
 });
+
