@@ -26,17 +26,18 @@ function serviceHeaders(prefer?: string) {
 
 async function readAdmin(userId: string) {
   const headers = serviceHeaders();
-  const [membersResponse, betsResponse, drawsResponse, requestsResponse] = await Promise.all([
+  const [membersResponse, betsResponse, drawsResponse, requestsResponse, bankResponse] = await Promise.all([
     fetch(`${projectUrl}/rest/v1/profiles?select=id,username,display_name,real_name,phone,bank_name,bank_account_name,bank_account_number,created_at,demo_balance&order=created_at.desc&limit=1000`, { headers }),
     fetch(`${projectUrl}/rest/v1/demo_bets?select=id,user_id,market,bet_type,number,amount,status,created_at&order=created_at.desc&limit=1000`, { headers }),
     fetch(`${projectUrl}/rest/v1/demo_draws?select=id,market,draw_name,draw_date,closes_at,status,result_three,result_two,result_full,created_at&deleted_at=is.null&order=draw_date.desc&limit=500`, { headers }),
     fetch(`${projectUrl}/rest/v1/demo_credit_requests?select=id,user_id,request_type,amount,status,transfer_time,proof_path,created_at,reviewed_at&order=created_at.desc&limit=500`, { headers }),
+    fetch(`${projectUrl}/rest/v1/deposit_bank_settings?select=id,bank_name,account_name,account_number,enabled,updated_at&id=eq.1`, { headers }),
   ]);
-  if (![membersResponse, betsResponse, drawsResponse, requestsResponse].every((response) => response.ok)) {
+  if (![membersResponse, betsResponse, drawsResponse, requestsResponse, bankResponse].every((response) => response.ok)) {
     return json({ error: "อ่านข้อมูลหลังบ้านไม่สำเร็จ" }, 500);
   }
-  const [members, bets, draws, creditRequests] = await Promise.all([
-    membersResponse.json(), betsResponse.json(), drawsResponse.json(), requestsResponse.json(),
+  const [members, bets, draws, creditRequests, bankRows] = await Promise.all([
+    membersResponse.json(), betsResponse.json(), drawsResponse.json(), requestsResponse.json(), bankResponse.json(),
   ]);
   await Promise.all(creditRequests.map(async (creditRequest: Record<string, unknown>) => {
     if (creditRequest.request_type !== "deposit" || typeof creditRequest.proof_path !== "string") return;
@@ -49,7 +50,7 @@ async function readAdmin(userId: string) {
     const signed = await response.json().catch(() => ({}));
     if (typeof signed.signedURL === "string") creditRequest.proof_url = signed.signedURL.startsWith("http") ? signed.signedURL : `${projectUrl}/storage/v1${signed.signedURL}`;
   }));
-  return json({ members, bets, draws, creditRequests, adminId: userId });
+  return json({ members, bets, draws, creditRequests, bankSettings: bankRows[0] ?? null, adminId: userId });
 }
 
 async function saveDraw(body: Record<string, unknown>) {
@@ -110,6 +111,24 @@ async function deleteDraw(body: Record<string, unknown>) {
   if (!response.ok) return json({ error: "ลบงวดหวยไม่สำเร็จ" }, 500);
   if (!Array.isArray(rows) || rows.length === 0) return json({ error: "ไม่พบงวดหวย หรือถูกลบไปแล้ว" }, 404);
   return json({ draw: rows[0] });
+}
+
+async function saveBankSettings(body: Record<string, unknown>, adminId: string) {
+  const bankName = String(body.bank_name ?? "").trim();
+  const accountName = String(body.account_name ?? "").trim();
+  const accountNumber = String(body.account_number ?? "").replace(/[\s-]/g, "");
+  const enabled = body.enabled !== false;
+  if (bankName.length < 2 || bankName.length > 80) return json({ error: "ชื่อธนาคารต้องมี 2–80 ตัวอักษร" }, 400);
+  if (accountName.length < 2 || accountName.length > 120) return json({ error: "ชื่อบัญชีต้องมี 2–120 ตัวอักษร" }, 400);
+  if (!/^\d{6,34}$/.test(accountNumber)) return json({ error: "เลขบัญชีต้องเป็นตัวเลข 6–34 หลัก" }, 400);
+  const response = await fetch(`${projectUrl}/rest/v1/deposit_bank_settings?id=eq.1&select=id,bank_name,account_name,account_number,enabled,updated_at`, {
+    method: "PATCH",
+    headers: serviceHeaders("return=representation"),
+    body: JSON.stringify({ bank_name: bankName, account_name: accountName, account_number: accountNumber, enabled, updated_at: new Date().toISOString(), updated_by: adminId }),
+  });
+  const rows = await response.json().catch(() => []);
+  if (!response.ok || !Array.isArray(rows) || rows.length === 0) return json({ error: "บันทึกบัญชีรับโอนไม่สำเร็จ" }, 500);
+  return json({ bankSettings: rows[0] });
 }
 
 Deno.serve(async (request) => {
@@ -183,6 +202,7 @@ Deno.serve(async (request) => {
 
   if (body.action === "save_draw") return await saveDraw(body);
   if (body.action === "delete_draw") return await deleteDraw(body);
+  if (body.action === "save_bank_settings") return await saveBankSettings(body, user.id);
 
   if (body.action === "review_credit_request") {
     const requestId = String(body.request_id ?? "");
