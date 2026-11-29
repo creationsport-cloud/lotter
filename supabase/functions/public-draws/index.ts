@@ -24,7 +24,7 @@ Deno.serve(async (request) => {
     body: "{}",
   }).catch(() => null);
   const response = await fetch(
-    `${projectUrl}/rest/v1/demo_draws?select=id,market,draw_name,draw_date,opens_at,closes_at,status,result_three,result_two,result_full&order=draw_date.asc&limit=500`,
+    `${projectUrl}/rest/v1/demo_draws?select=id,market,draw_name,draw_date,opens_at,closes_at,status,result_three,result_two,result_full&deleted_at=is.null&order=draw_date.asc&limit=500`,
     { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } },
   );
   if (!response.ok) {
