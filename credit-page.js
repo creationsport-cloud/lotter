@@ -1,4 +1,5 @@
 (async()=>{
+if(!document.querySelector('link[href="kanit-font.css"]')){const font=document.createElement('link');font.rel='stylesheet';font.href='kanit-font.css';document.head.appendChild(font)}
 const type=document.body.dataset.type,deposit=type==='deposit',title=deposit?'เติมเครดิต':'ถอนเครดิต';
 let session;try{session=JSON.parse(sessionStorage.getItem('lekdee-session')||'null')}catch{}
 if(!session?.access_token){location.replace('auth.html');return}
