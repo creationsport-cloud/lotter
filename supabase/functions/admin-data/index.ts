@@ -27,7 +27,7 @@ function serviceHeaders(prefer?: string) {
 async function readAdmin(userId: string) {
   const headers = serviceHeaders();
   const [membersResponse, betsResponse, drawsResponse, requestsResponse] = await Promise.all([
-    fetch(`${projectUrl}/rest/v1/profiles?select=id,username,display_name,created_at,demo_balance&order=created_at.desc&limit=1000`, { headers }),
+    fetch(`${projectUrl}/rest/v1/profiles?select=id,username,display_name,real_name,bank_name,bank_account_name,bank_account_number,created_at,demo_balance&order=created_at.desc&limit=1000`, { headers }),
     fetch(`${projectUrl}/rest/v1/demo_bets?select=id,user_id,market,bet_type,number,amount,status,created_at&order=created_at.desc&limit=1000`, { headers }),
     fetch(`${projectUrl}/rest/v1/demo_draws?select=id,market,draw_name,draw_date,closes_at,status,result_three,result_two,result_full,created_at&order=draw_date.desc&limit=500`, { headers }),
     fetch(`${projectUrl}/rest/v1/demo_credit_requests?select=id,user_id,request_type,amount,status,transfer_time,proof_path,created_at,reviewed_at&order=created_at.desc&limit=500`, { headers }),
@@ -149,4 +149,5 @@ Deno.serve(async (request) => {
 
   return json({ error: "ไม่รู้จักคำสั่งนี้" }, 400);
 });
+
 
