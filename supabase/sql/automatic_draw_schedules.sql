@@ -24,7 +24,7 @@ insert into public.demo_draw_schedules(market,weekdays,month_days,close_time,ope
 values
   ('หวยไทย','{}','{1,16}','15:30',21600),
   ('หวยลาว','{1,2,3,4,5}','{}','20:00',1200),
-  ('หวยฮานอยปกติ','{1,2,3,4,5,6,7}','{}','18:00',1080)
+  ('หวยฮานอยปกติ','{1,2,3,4,5,6,7}','{}','18:00',1440)
 on conflict (market) do nothing;
 
 create unique index if not exists demo_draws_automatic_market_date_key
