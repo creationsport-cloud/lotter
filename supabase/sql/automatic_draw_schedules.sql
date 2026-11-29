@@ -14,6 +14,11 @@ create table if not exists public.demo_draw_schedules (
 );
 alter table public.demo_draw_schedules enable row level security;
 revoke all on public.demo_draw_schedules from public, anon, authenticated;
+drop policy if exists "schedule_admin_read" on public.demo_draw_schedules;
+create policy "schedule_admin_read" on public.demo_draw_schedules
+for select to authenticated
+using (coalesce(auth.jwt()->'app_metadata'->>'role','') = 'admin');
+grant select on public.demo_draw_schedules to authenticated;
 
 insert into public.demo_draw_schedules(market,weekdays,month_days,close_time,open_before_minutes)
 values
