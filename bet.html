@@ -105,6 +105,6 @@ function bindControls(){for(let digit=1;digit<=9;digit++){const button=document.
 async function init(){bindControls();renderTypes();renderTicket();if(!await verifySession())return;try{await Promise.all([loadProfile(),loadDraws(),loadHistory()])}catch(error){notify(error.message||'โหลดข้อมูลไม่สำเร็จ',true)}setInterval(()=>{document.querySelectorAll('[data-draw-id]').forEach(node=>{const draw=draws.find(item=>item.id===node.dataset.drawId);if(draw)node.textContent=countdown(draw)});if(selectedDraw&&!isAccepting(selectedDraw))loadDraws().catch(()=>{})},1000)}
 init();
 </script>
-</body>
+<script src="prize-history.js"></script></body>
 </html>
 
