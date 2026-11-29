@@ -87,7 +87,7 @@ byId('drawForm').addEventListener('submit',async event=>{event.preventDefault();
 byId('creditRows').addEventListener('click',async event=>{const button=event.target.closest('button[data-request-id]');if(!button)return;const action=button.dataset.decision==='approved'?'อนุมัติ':'ปฏิเสธ';if(!confirm(action+'คำขอนี้? ระบบจะปรับเฉพาะเครดิตทดลอง'))return;try{await adminRequest('POST',{action:'review_credit_request',request_id:button.dataset.requestId,decision:button.dataset.decision});toast(action+'คำขอเรียบร้อย');await loadAdminData()}catch(error){toast(error.message,true)}});
 loadAdminData();
 </script>
-<script src="prize-history.js"></script></body>
+<script src="admin-announcement.js"></script><script src="prize-history.js"></script></body>
 </html>
 
 
