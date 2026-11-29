@@ -14,8 +14,17 @@ Deno.serve(async (request) => {
       status: 405, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
+  await fetch(`${projectUrl}/rest/v1/rpc/sync_automatic_draws`, {
+    method: "POST",
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      "Content-Type": "application/json",
+    },
+    body: "{}",
+  }).catch(() => null);
   const response = await fetch(
-    `${projectUrl}/rest/v1/demo_draws?select=id,market,draw_name,draw_date,closes_at,status,result_three,result_two,result_full&order=draw_date.asc&limit=500`,
+    `${projectUrl}/rest/v1/demo_draws?select=id,market,draw_name,draw_date,opens_at,closes_at,status,result_three,result_two,result_full&order=draw_date.asc&limit=500`,
     { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } },
   );
   if (!response.ok) {
@@ -28,11 +37,14 @@ Deno.serve(async (request) => {
   const payload = {
     server_time: serverTime,
     configured: rows.length > 0,
-    draws: rows.filter((draw: { status: string; closes_at: string | null }) =>
-      draw.status === "open" && (!draw.closes_at || Date.parse(draw.closes_at) > Date.now()))
+    draws: rows.filter((draw: { status: string; opens_at: string | null; closes_at: string | null }) =>
+      draw.status === "open"
+      && (!draw.opens_at || Date.parse(draw.opens_at) <= Date.now())
+      && (!draw.closes_at || Date.parse(draw.closes_at) > Date.now()))
       .map((draw: Record<string, unknown>) => ({
         id: draw.id, market: draw.market, draw_name: draw.draw_name,
-        draw_date: draw.draw_date, closes_at: draw.closes_at, status: draw.status,
+        draw_date: draw.draw_date, opens_at: draw.opens_at,
+        closes_at: draw.closes_at, status: draw.status,
       })),
     results: rows.filter((draw: { status: string }) => draw.status === "resulted")
       .map((draw: Record<string, unknown>) => ({
@@ -44,4 +56,5 @@ Deno.serve(async (request) => {
     headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0" },
   });
 });
+
 
