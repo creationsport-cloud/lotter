@@ -5,6 +5,11 @@ if(!session?.access_token){location.replace('auth.html');return}
 const base='https://dzbjqmclvgkmrzxkotib.supabase.co',headers={apikey:'sb_publishable_FwRB3uceWwMrsDvirFz5yg_wAUW99xO',Authorization:'Bearer '+session.access_token},el=id=>document.getElementById(id),money=n=>'฿ '+Number(n).toLocaleString('th-TH',{minimumFractionDigits:2});
 const auth=await fetch(base+'/auth/v1/user',{headers});if(!auth.ok){location.replace('auth.html');return}const user=await auth.json();
 el('title').textContent=title;document.title=title+' — เลขดี';el('submit').textContent='ส่งคำขอ'+title;el('depositFields').hidden=!deposit;
+if(deposit){
+  const quickAmounts=document.createElement('div');quickAmounts.className='quick-amounts';quickAmounts.setAttribute('aria-label','เลือกจำนวนเครดิต');
+  for(const value of [100,300,500,1000,3000]){const button=document.createElement('button');button.type='button';button.textContent=Number(value).toLocaleString('th-TH');button.addEventListener('click',()=>{el('amount').value=value;quickAmounts.querySelectorAll('button').forEach(item=>item.classList.toggle('active',item===button));el('amount').focus()});quickAmounts.appendChild(button)}
+  el('amount').insertAdjacentElement('afterend',quickAmounts);
+}
 let balance=0,busy=false;
 async function load(){const [p,r]=await Promise.all([fetch(base+'/rest/v1/profiles?select=demo_balance&id=eq.'+user.id,{headers}),fetch(base+'/rest/v1/demo_credit_requests?select=amount,status,created_at&request_type=eq.'+type+'&order=created_at.desc&limit=50',{headers})]);if(!p.ok||!r.ok)throw new Error('โหลดข้อมูลไม่สำเร็จ');balance=Number((await p.json())[0]?.demo_balance||0);el('balance').textContent=money(balance);const rows=await r.json();el('history').replaceChildren();for(const item of rows){const row=document.createElement('tr');for(const value of [new Date(item.created_at).toLocaleString('th-TH'),money(item.amount),({pending:'รอแอดมินอนุมัติ',approved:'อนุมัติแล้ว',rejected:'ปฏิเสธ'})[item.status]||item.status]){const td=document.createElement('td');td.textContent=value;row.appendChild(td)}el('history').appendChild(row)}el('empty').hidden=rows.length>0}
 el('form').onsubmit=async event=>{event.preventDefault();if(busy)return;el('message').textContent='';const amount=Number(el('amount').value);if(!Number.isFinite(amount)||amount<100||amount>100000){el('message').textContent='ระบุจำนวน 100–100,000 เครดิต';return}if(!deposit&&amount>balance){el('message').textContent='เครดิตคงเหลือไม่เพียงพอ';return}
@@ -16,3 +21,4 @@ el('message').textContent='ส่งคำขอสำเร็จ รอแอ�
 }catch(error){el('message').textContent=error.message}finally{busy=false;el('submit').disabled=false}};
 el('refresh').onclick=()=>load().catch(e=>el('message').textContent=e.message);await load().catch(e=>el('message').textContent=e.message);
 })();
+
