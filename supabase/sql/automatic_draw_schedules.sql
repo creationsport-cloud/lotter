@@ -77,6 +77,7 @@ begin
       if exists (
         select 1 from public.demo_draws d
         where d.market = schedule_row.market and d.draw_date = candidate
+          and (d.is_automatic or d.status in ('open','closed'))
       ) then
         continue;
       end if;
@@ -99,3 +100,4 @@ end;
 $$;
 revoke all on function public.sync_automatic_draws() from public, anon, authenticated;
 grant execute on function public.sync_automatic_draws() to service_role;
+
