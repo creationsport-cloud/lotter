@@ -1,8 +1,33 @@
 -- Atomically saves one demo ticket containing multiple number selections.
-create or replace function public.submit_demo_bets_batch(p_bets jsonb)
+alter table public.demo_bets
+  add column if not exists submission_id uuid;
+
+-- Preserve legacy batches: rows inserted by one batch share the same timestamp.
+with legacy_groups as (
+  select id,
+         min(id::text) over (partition by user_id, draw_id, created_at)::uuid as grouped_id
+  from public.demo_bets
+  where submission_id is null
+)
+update public.demo_bets b
+set submission_id = legacy_groups.grouped_id
+from legacy_groups
+where b.id = legacy_groups.id;
+
+alter table public.demo_bets
+  alter column submission_id set default gen_random_uuid(),
+  alter column submission_id set not null;
+
+create index if not exists demo_bets_user_submission_created_idx
+  on public.demo_bets (user_id, submission_id, created_at desc);
+
+create schema if not exists private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated;
+create or replace function private.submit_demo_bets_batch(p_bets jsonb)
 returns jsonb
 language plpgsql
-security invoker
+security definer
 set search_path = pg_catalog, public
 as $$
 declare
@@ -21,6 +46,7 @@ declare
   matching_draw_count integer;
   global_open_draw_count integer;
   item_count integer;
+  submission_id_value uuid := gen_random_uuid();
   normalized_bets jsonb := '[]'::jsonb;
 begin
   if auth.uid() is null then
@@ -167,18 +193,25 @@ begin
     raise exception 'เครดิตทดลองคงเหลือไม่พอ';
   end if;
 
-  insert into public.demo_bets (user_id, draw_id, market, bet_type, number, amount, status)
-  select auth.uid(), (entry->>'draw_id')::uuid, entry->>'market', entry->>'bet_type', entry->>'number', (entry->>'amount')::numeric, 'pending'
+  insert into public.demo_bets (user_id, submission_id, draw_id, market, bet_type, number, amount, status)
+  select auth.uid(), submission_id_value, (entry->>'draw_id')::uuid, entry->>'market', entry->>'bet_type', entry->>'number', (entry->>'amount')::numeric, 'pending'
   from jsonb_array_elements(normalized_bets) as entries(entry);
 
   return jsonb_build_object(
     'bets_count', item_count,
+    'submission_id', submission_id_value,
     'total_amount', total_amount,
     'demo_balance', member_balance
   );
 end;
 $$;
 
+revoke all on function private.submit_demo_bets_batch(jsonb) from public, anon;
+grant execute on function private.submit_demo_bets_batch(jsonb) to authenticated;
+create or replace function public.submit_demo_bets_batch(p_bets jsonb)
+returns jsonb language sql security invoker set search_path = pg_catalog
+as 'select private.submit_demo_bets_batch(p_bets)';
 revoke all on function public.submit_demo_bets_batch(jsonb) from public, anon;
 grant execute on function public.submit_demo_bets_batch(jsonb) to authenticated;
+
 
