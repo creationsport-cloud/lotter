@@ -29,7 +29,7 @@ async function readAdmin(userId: string) {
   const [membersResponse, betsResponse, drawsResponse, requestsResponse] = await Promise.all([
     fetch(`${projectUrl}/rest/v1/profiles?select=id,username,display_name,real_name,phone,bank_name,bank_account_name,bank_account_number,created_at,demo_balance&order=created_at.desc&limit=1000`, { headers }),
     fetch(`${projectUrl}/rest/v1/demo_bets?select=id,user_id,market,bet_type,number,amount,status,created_at&order=created_at.desc&limit=1000`, { headers }),
-    fetch(`${projectUrl}/rest/v1/demo_draws?select=id,market,draw_name,draw_date,closes_at,status,result_three,result_two,result_full,created_at&order=draw_date.desc&limit=500`, { headers }),
+    fetch(`${projectUrl}/rest/v1/demo_draws?select=id,market,draw_name,draw_date,closes_at,status,result_three,result_two,result_full,created_at&deleted_at=is.null&order=draw_date.desc&limit=500`, { headers }),
     fetch(`${projectUrl}/rest/v1/demo_credit_requests?select=id,user_id,request_type,amount,status,transfer_time,proof_path,created_at,reviewed_at&order=created_at.desc&limit=500`, { headers }),
   ]);
   if (![membersResponse, betsResponse, drawsResponse, requestsResponse].every((response) => response.ok)) {
@@ -93,6 +93,23 @@ async function saveDraw(body: Record<string, unknown>) {
   if (!response.ok || (id && !Array.isArray(result))) return json({ error: "บันทึกงวดหวยไม่สำเร็จ" }, 500);
   if (id && result.length === 0) return json({ error: "ไม่พบงวดหวยที่ต้องการแก้ไข" }, 404);
   return json({ draw: Array.isArray(result) ? result[0] : result });
+}
+
+async function deleteDraw(body: Record<string, unknown>) {
+  const id = String(body.id ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "รหัสงวดไม่ถูกต้อง" }, 400);
+  const response = await fetch(
+    `${projectUrl}/rest/v1/demo_draws?id=eq.${encodeURIComponent(id)}&deleted_at=is.null&select=id,market,draw_name`,
+    {
+      method: "PATCH",
+      headers: serviceHeaders("return=representation"),
+      body: JSON.stringify({ status: "closed", deleted_at: new Date().toISOString() }),
+    },
+  );
+  const rows = await response.json().catch(() => []);
+  if (!response.ok) return json({ error: "ลบงวดหวยไม่สำเร็จ" }, 500);
+  if (!Array.isArray(rows) || rows.length === 0) return json({ error: "ไม่พบงวดหวย หรือถูกลบไปแล้ว" }, 404);
+  return json({ draw: rows[0] });
 }
 
 Deno.serve(async (request) => {
@@ -165,6 +182,7 @@ Deno.serve(async (request) => {
   }
 
   if (body.action === "save_draw") return await saveDraw(body);
+  if (body.action === "delete_draw") return await deleteDraw(body);
 
   if (body.action === "review_credit_request") {
     const requestId = String(body.request_id ?? "");
