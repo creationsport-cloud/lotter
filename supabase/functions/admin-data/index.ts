@@ -27,7 +27,7 @@ function serviceHeaders(prefer?: string) {
 async function readAdmin(userId: string) {
   const headers = serviceHeaders();
   const [membersResponse, betsResponse, drawsResponse, requestsResponse] = await Promise.all([
-    fetch(`${projectUrl}/rest/v1/profiles?select=id,username,display_name,real_name,bank_name,bank_account_name,bank_account_number,created_at,demo_balance&order=created_at.desc&limit=1000`, { headers }),
+    fetch(`${projectUrl}/rest/v1/profiles?select=id,username,display_name,real_name,phone,bank_name,bank_account_name,bank_account_number,created_at,demo_balance&order=created_at.desc&limit=1000`, { headers }),
     fetch(`${projectUrl}/rest/v1/demo_bets?select=id,user_id,market,bet_type,number,amount,status,created_at&order=created_at.desc&limit=1000`, { headers }),
     fetch(`${projectUrl}/rest/v1/demo_draws?select=id,market,draw_name,draw_date,closes_at,status,result_three,result_two,result_full,created_at&order=draw_date.desc&limit=500`, { headers }),
     fetch(`${projectUrl}/rest/v1/demo_credit_requests?select=id,user_id,request_type,amount,status,transfer_time,proof_path,created_at,reviewed_at&order=created_at.desc&limit=500`, { headers }),
@@ -125,6 +125,41 @@ Deno.serve(async (request) => {
     });
     const rows = await response.json().catch(() => []);
     if (!response.ok) return json({ error: "ปรับเครดิตทดลองไม่สำเร็จ" }, 500);
+    if (!rows.length) return json({ error: "ไม่พบสมาชิกที่ต้องการแก้ไข" }, 404);
+    return json({ member: rows[0] });
+  }
+
+  if (body.action === "update_member_profile") {
+    const memberId = String(body.member_id ?? "");
+    const displayName = String(body.display_name ?? "").trim();
+    const realName = String(body.real_name ?? "").trim();
+    const phone = String(body.phone ?? "").trim();
+    const bankName = String(body.bank_name ?? "").trim();
+    const bankAccountName = String(body.bank_account_name ?? "").trim();
+    const bankAccountNumber = String(body.bank_account_number ?? "").replace(/[\s-]/g, "");
+    const amount = Number(body.demo_balance);
+    if (!/^[0-9a-f-]{36}$/i.test(memberId)) return json({ error: "รหัสสมาชิกไม่ถูกต้อง" }, 400);
+    if (displayName.length < 1 || displayName.length > 80) return json({ error: "ชื่อที่แสดงต้องมี 1–80 ตัวอักษร" }, 400);
+    if (realName.length > 120 || bankName.length > 120 || bankAccountName.length > 120) return json({ error: "ข้อมูลชื่อหรือธนาคารยาวเกินกำหนด" }, 400);
+    if (phone && (!/^[+0-9() .-]{7,32}$/.test(phone) || phone.length > 32)) return json({ error: "รูปแบบเบอร์โทรศัพท์ไม่ถูกต้อง" }, 400);
+    if (bankAccountNumber && !/^\d{6,34}$/.test(bankAccountNumber)) return json({ error: "เลขบัญชีต้องเป็นตัวเลข 6–34 หลัก" }, 400);
+    if (!Number.isFinite(amount) || amount < 0 || amount > 10_000_000) return json({ error: "เครดิตทดลองต้องอยู่ระหว่าง 0 ถึง 10,000,000" }, 400);
+    const values = {
+      display_name: displayName,
+      real_name: realName || null,
+      phone: phone || null,
+      bank_name: bankName || null,
+      bank_account_name: bankAccountName || null,
+      bank_account_number: bankAccountNumber || null,
+      demo_balance: amount,
+    };
+    const response = await fetch(`${projectUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(memberId)}&select=id,username,display_name,real_name,phone,bank_name,bank_account_name,bank_account_number,demo_balance`, {
+      method: "PATCH",
+      headers: serviceHeaders("return=representation"),
+      body: JSON.stringify(values),
+    });
+    const rows = await response.json().catch(() => []);
+    if (!response.ok) return json({ error: "บันทึกข้อมูลสมาชิกไม่สำเร็จ" }, 500);
     if (!rows.length) return json({ error: "ไม่พบสมาชิกที่ต้องการแก้ไข" }, 404);
     return json({ member: rows[0] });
   }
