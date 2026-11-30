@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <title>รายการทดลองของสมาชิก — เลขดี</title>
+  <link rel="stylesheet" href="kanit-font.css">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1020;
+      --panel: #121a2d;
+      --line: #293956;
+      --text: #f3f6ff;
+      --muted: #aab6cb;
+      --gold: #f6c75e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% -15%, #223355 0, transparent 35%), var(--bg);
+      color: var(--text);
+      font: 16px system-ui, sans-serif;
+    }
+    [hidden] { display: none !important; }
+    .shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100vh; }
+    .sidebar { background: #0d1425; border-right: 1px solid var(--line); padding: 22px 15px; }
+    .brand { font-size: 22px; font-weight: 700; padding: 0 12px 27px; white-space: nowrap; }
+    .brand span {
+      display: inline-grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      margin-right: 8px;
+      border-radius: 11px;
+      background: linear-gradient(145deg, #ffe18c, #d99722);
+      color: #192237;
+    }
+    .navlabel { padding: 12px 13px 7px; font-size: 12px; color: var(--muted); }
+    .nav { display: block; padding: 10px 13px; margin: 2px 0; border-radius: 10px; color: var(--muted); text-decoration: none; }
+    .nav:hover, .nav[aria-current="page"] { color: var(--text); background: #1b2942; }
+    .nav[aria-current="page"] { box-shadow: inset 3px 0 var(--gold); }
+    main { width: 100%; max-width: 1450px; min-width: 0; margin: 0 auto; padding: 28px 32px 50px; }
+    .panel { padding: 18px; border: 1px solid var(--line); border-radius: 15px; background: var(--panel); }
+    .toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+    h1 { margin: 0; font-size: 22px; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .control {
+      padding: 9px 12px;
+      border: 1px solid #405274;
+      border-radius: 8px;
+      background: #182642;
+      color: var(--text);
+      font: inherit;
+      font-size: 14px;
+      text-decoration: none;
+    }
+    button.control { cursor: pointer; }
+    button.control:disabled { opacity: .6; cursor: wait; }
+    :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+    .table-wrap { overflow: auto; }
+    table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+    th, td { padding: 11px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+    th { color: var(--muted); font-size: 13px; font-weight: 500; }
+    td { font-size: 14px; }
+    .empty { padding: 24px; color: var(--muted); text-align: center; }
+    #message { margin: 0 0 12px; color: #ffb1bd; }
+    #message:empty { display: none; }
+    #gate { max-width: 520px; margin: min(12vh, 100px) auto 0; text-align: center; }
+    #gate p { color: var(--muted); }
+    @media (max-width: 850px) {
+      .shell { grid-template-columns: minmax(0, 1fr); }
+      .sidebar { display: flex; align-items: center; gap: 5px; padding: 12px; overflow: auto; }
+      .brand { padding: 0 8px; }
+      .navlabel { display: none; }
+      .nav { white-space: nowrap; }
+      main { padding: 20px 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <nav class="sidebar" aria-label="เมนูผู้ดูแลระบบ">
+      <div class="brand"><span>ล</span>เลขดี</div>
+      <div class="navlabel">ผู้ดูแลระบบ</div>
+      <a class="nav" href="admin.html">▦ ภาพรวม</a>
+      <a class="nav" href="admin-members.html">♙ สมาชิก</a>
+      <a class="nav" href="admin.html#draws">◈ จัดการหวย</a>
+      <a class="nav" href="admin-credits.html">฿ ฝากถอนเครดิต</a>
+      <a class="nav" href="admin-bets.html" aria-current="page">▤ รายการทดลอง</a>
+    </nav>
+    <main>
+      <section class="panel" id="gate" aria-live="polite">
+        <h1>เข้าสู่ระบบผู้ดูแล</h1>
+        <p id="gateText">กำลังตรวจสอบสิทธิ์ผู้ดูแล…</p>
+        <a class="control" href="admin-login.html">เข้าสู่ระบบแอดมิน</a>
+      </section>
+      <section class="panel" id="betsPanel" aria-labelledby="pageTitle" hidden>
+        <div class="toolbar">
+          <h1 id="pageTitle">รายการทดลองของสมาชิก</h1>
+          <div class="controls">
+            <select class="control" id="betFilter" aria-label="กรองตามสถานะ">
+              <option value="all">ทุกรายการ</option>
+              <option value="pending">รอตรวจสอบ</option>
+              <option value="settled">ชำระผลแล้ว</option>
+              <option value="void">ยกเลิก</option>
+            </select>
+            <button class="control" id="refresh" type="button">↻ รีเฟรช</button>
+          </div>
+        </div>
+        <p id="message" role="status"></p>
+        <div class="table-wrap" role="region" aria-label="ตารางรายการทดลองของสมาชิก" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">เวลา</th>
+                <th scope="col">Username</th>
+                <th scope="col">ตลาด</th>
+                <th scope="col">ประเภท</th>
+                <th scope="col">เลข</th>
+                <th scope="col">เครดิต</th>
+                <th scope="col">สถานะ</th>
+              </tr>
+            </thead>
+            <tbody id="betsRows"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script>
+    const endpoint = 'https://dzbjqmclvgkmrzxkotib.supabase.co/functions/v1/admin-data';
+    const publicKey = 'sb_publishable_FwRB3uceWwMrsDvirFz5yg_wAUW99xO';
+    const byId = id => document.getElementById(id);
+    const gate = byId('gate');
+    const panel = byId('betsPanel');
+    const rows = byId('betsRows');
+    const filter = byId('betFilter');
+    const refresh = byId('refresh');
+    const statusLabels = { pending: 'รอตรวจสอบ', settled: 'ชำระผลแล้ว', void: 'ยกเลิก' };
+    const date = new Intl.DateTimeFormat('th-TH', { dateStyle: 'short', timeStyle: 'short' });
+    const amount = new Intl.NumberFormat('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    let bets = [];
+    let usernames = new Map();
+
+    function betType(bet) {
+      if (bet.bet_type === 'สามตัว') return 'สามตัวบน';
+      if (bet.bet_type === 'กลับเลข') return String(bet.number).length === 3 ? 'สามตัวกลับ' : 'สองตัวกลับ';
+      return bet.bet_type;
+    }
+
+    function renderBets() {
+      const list = filter.value === 'all' ? bets : bets.filter(bet => bet.status === filter.value);
+      const fragment = document.createDocumentFragment();
+      for (const bet of list) {
+        const row = document.createElement('tr');
+        for (const value of [
+          bet.created_at ? date.format(new Date(bet.created_at)) : '-',
+          usernames.get(bet.user_id) || 'สมาชิก',
+          bet.market,
+          betType(bet),
+          bet.number,
+          '฿ ' + amount.format(Number(bet.amount || 0)),
+          statusLabels[bet.status] || 'ยกเลิก',
+        ]) {
+          row.insertCell().textContent = value ?? '';
+        }
+        fragment.append(row);
+      }
+      if (!list.length) {
+        const row = document.createElement('tr');
+        const cell = row.insertCell();
+        cell.colSpan = 7;
+        cell.className = 'empty';
+        cell.textContent = 'ไม่มีรายการในตัวกรองนี้';
+        fragment.append(row);
+      }
+      rows.replaceChildren(fragment);
+    }
+
+    function showGate(message) {
+      bets = [];
+      usernames.clear();
+      rows.replaceChildren();
+      panel.hidden = true;
+      gate.hidden = false;
+      byId('gateText').textContent = message;
+    }
+
+    async function loadBets() {
+      if (refresh.disabled) return;
+      let session;
+      try { session = JSON.parse(sessionStorage.getItem('lekdee-session') || 'null'); } catch {}
+      if (!session?.access_token) {
+        showGate('กรุณาเข้าสู่ระบบด้วยบัญชีที่ได้รับสิทธิ์ผู้ดูแล');
+        return;
+      }
+      refresh.disabled = true;
+      byId('message').textContent = '';
+      try {
+        const response = await fetch(endpoint, {
+          cache: 'no-store',
+          headers: { apikey: publicKey, Authorization: 'Bearer ' + session.access_token },
+        });
+        const data = await response.json().catch(() => ({}));
+        if (response.status === 401 || response.status === 403) {
+          showGate(data.error || 'บัญชีนี้ไม่มีสิทธิ์เปิดรายการของสมาชิก');
+          return;
+        }
+        if (!response.ok) throw new Error(data.error || 'โหลดรายการไม่สำเร็จ');
+        bets = data.bets || [];
+        usernames = new Map((data.members || []).map(member => [member.id, member.username]));
+        renderBets();
+        gate.hidden = true;
+        panel.hidden = false;
+      } catch (error) {
+        byId(panel.hidden ? 'gateText' : 'message').textContent = error.message || 'โหลดรายการไม่สำเร็จ';
+      } finally {
+        refresh.disabled = false;
+      }
+    }
+
+    filter.addEventListener('change', renderBets);
+    refresh.addEventListener('click', loadBets);
+    loadBets();
+  </script>
+</body>
+</html>
