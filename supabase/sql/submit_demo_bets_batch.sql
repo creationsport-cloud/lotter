@@ -47,7 +47,7 @@ declare
   global_open_draw_count integer;
   item_count integer;
   submission_id_value uuid := gen_random_uuid();
-  normalized_bets jsonb := '[]'::jsonb;
+  normalized_bets jsonb[] := '{}';
 begin
   if auth.uid() is null then
     raise exception 'กรุณาเข้าสู่ระบบ';
@@ -56,8 +56,14 @@ begin
     raise exception 'ข้อมูลโพยไม่ถูกต้อง';
   end if;
   item_count := jsonb_array_length(p_bets);
-  if item_count < 1 or item_count > 50 then
-    raise exception 'โพยต้องมี 1 ถึง 50 ชุด';
+  if item_count < 1 then
+    raise exception 'โพยต้องมีอย่างน้อย 1 รายการ';
+  end if;
+
+  -- Each row costs at least one credit. Reject oversize requests before resolving draws.
+  select demo_balance into member_balance from public.profiles where id = auth.uid();
+  if not found or member_balance < item_count then
+    raise exception 'เครดิตทดลองคงเหลือไม่พอ';
   end if;
 
   for item in select value from jsonb_array_elements(p_bets) as entries(value)
@@ -93,6 +99,10 @@ begin
     end;
     if item_amount is null or item_amount < 1 or item_amount > 5000 then
       raise exception 'เครดิตทดลองต่อชุดต้องอยู่ระหว่าง 1 ถึง 5,000';
+    end if;
+    total_amount := total_amount + item_amount;
+    if total_amount > member_balance then
+      raise exception 'เครดิตทดลองคงเหลือไม่พอ';
     end if;
 
     -- Reset per ticket row so a previous selection can never leak into this one.
@@ -175,14 +185,13 @@ begin
       raise exception 'ไม่พบชื่อตลาดสำหรับงวดหวยนี้';
     end if;
 
-    normalized_bets := normalized_bets || jsonb_build_array(jsonb_build_object(
+    normalized_bets := array_append(normalized_bets, jsonb_build_object(
       'draw_id', item_draw_id,
       'market', item_market,
       'bet_type', item_type,
       'number', item_number,
       'amount', item_amount
     ));
-    total_amount := total_amount + item_amount;
   end loop;
 
   update public.profiles
@@ -195,7 +204,7 @@ begin
 
   insert into public.demo_bets (user_id, submission_id, draw_id, market, bet_type, number, amount, status)
   select auth.uid(), submission_id_value, (entry->>'draw_id')::uuid, entry->>'market', entry->>'bet_type', entry->>'number', (entry->>'amount')::numeric, 'pending'
-  from jsonb_array_elements(normalized_bets) as entries(entry);
+  from unnest(normalized_bets) as entries(entry);
 
   return jsonb_build_object(
     'bets_count', item_count,
