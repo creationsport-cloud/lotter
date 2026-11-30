@@ -1,5 +1,8 @@
 .sidebar#sidebar { overflow-y: auto; }
 
+#adminApp > #overview,
+#adminApp > #draws { scroll-margin-top: 84px; }
+
 .sidebar .navlabel {
   padding: 14px 10px 7px;
   color: #a2afc8;
