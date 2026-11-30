@@ -7,18 +7,20 @@
   <title>รายการทดลองของสมาชิก — เลขดี</title>
   <link rel="stylesheet" href="kanit-font.css">
   <link rel="stylesheet" href="admin-tables.css">
+
+<link rel="stylesheet" href="sidebar-menu.css">
 </head>
 <body>
   <div class="shell">
     <nav class="sidebar" aria-label="เมนูผู้ดูแลระบบ">
       <div class="brand"><span>ล</span>เลขดี</div>
       <div class="navlabel">ผู้ดูแลระบบ</div>
-      <a class="nav" href="admin.html">▦ ภาพรวม</a>
-      <a class="nav" href="admin-members.html">♙ สมาชิก</a>
-      <a class="nav" href="admin.html#draws">◈ จัดการหวย</a>
-      <a class="nav" href="admin-credits.html">฿ ฝากถอนเครดิต</a>
-      <a class="nav" href="admin-bets.html" aria-current="page">▤ รายการทดลอง</a>
-      <a class="nav" href="admin-prizes.html">🏆 ประวัติรางวัล</a>
+      <a class="nav" href="admin.html" data-nav-icon="overview"><span class="menu-icon" aria-hidden="true"></span><span>ภาพรวม</span></a>
+      <a class="nav" href="admin-members.html" data-nav-icon="members"><span class="menu-icon" aria-hidden="true"></span><span>สมาชิก</span></a>
+      <a class="nav" href="admin.html#draws" data-nav-icon="draws"><span class="menu-icon" aria-hidden="true"></span><span>จัดการหวย</span></a>
+      <a class="nav" href="admin-credits.html" data-nav-icon="wallet"><span class="menu-icon" aria-hidden="true"></span><span>ฝากถอนเครดิต</span></a>
+      <a class="nav" href="admin-bets.html" aria-current="page" data-nav-icon="entries"><span class="menu-icon" aria-hidden="true"></span><span>รายการทดลอง</span></a>
+      <a class="nav" href="admin-prizes.html" data-nav-icon="awards"><span class="menu-icon" aria-hidden="true"></span><span>ประวัติรางวัล</span></a>
     </nav>
     <main>
       <section class="panel account-gate" id="gate" aria-live="polite">

@@ -13,16 +13,18 @@
 <style>
 .bank-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:12px;align-items:end}.field{display:grid;gap:6px;color:#c8d2e2}.bank-toggle{display:flex;align-items:center;gap:8px;margin-top:13px;color:var(--muted)}.bank-toggle input{width:18px;height:18px}@media(max-width:850px){.bank-form{grid-template-columns:1fr}}
 </style>
+
+<link rel="stylesheet" href="sidebar-menu.css">
 </head>
 <body>
 <div class="shell">
   <aside class="sidebar">
     <div class="brand"><span>ล</span>เลขดี</div>
     <div class="navlabel">ผู้ดูแลระบบ</div>
-    <a class="nav" href="admin.html">▦ ภาพรวม</a>
-    <a class="nav" href="admin-members.html">♙ สมาชิก</a>
-    <a class="nav active" href="admin-credits.html">฿ ฝากถอนเครดิต</a>
-    <a class="nav" href="admin-prizes.html">🏆 ประวัติรางวัล</a>
+    <a class="nav" href="admin.html" data-nav-icon="overview"><span class="menu-icon" aria-hidden="true"></span><span>ภาพรวม</span></a>
+    <a class="nav" href="admin-members.html" data-nav-icon="members"><span class="menu-icon" aria-hidden="true"></span><span>สมาชิก</span></a>
+    <a class="nav active" href="admin-credits.html" aria-current="page" data-nav-icon="wallet"><span class="menu-icon" aria-hidden="true"></span><span>ฝากถอนเครดิต</span></a>
+    <a class="nav" href="admin-prizes.html" data-nav-icon="awards"><span class="menu-icon" aria-hidden="true"></span><span>ประวัติรางวัล</span></a>
   </aside>
   <main class="main">
     <header class="topbar"><span>ระบบจัดการ / ฝากถอนเครดิต</span><a class="button" href="admin.html">กลับหน้าหลักแอดมิน</a></header>

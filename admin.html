@@ -13,18 +13,20 @@
 </style>
 <style>
 .small-button.danger{border-color:#713d48;background:#3c2229;color:#ffadb7}.small-button.danger:hover{border-color:#d86c7b}
-</style></head>
+</style>
+<link rel="stylesheet" href="sidebar-menu.css">
+</head>
 <body>
 <div class="shell">
   <aside class="sidebar">
     <div class="brand"><span>ล</span>เลขดี</div>
     <div class="navlabel">ผู้ดูแลระบบ</div>
-    <a class="nav active" href="#overview">▦ ภาพรวม</a>
-    <a class="nav" href="admin-members.html">♙ สมาชิก</a>
-    <a class="nav" href="#draws">◈ จัดการหวย</a>
-    <a class="nav" href="admin-credits.html">฿ ฝากถอนเครดิต</a>
-    <a class="nav" href="admin-bets.html">▤ รายการทดลอง</a>
-    <a class="nav" href="admin-prizes.html">🏆 ประวัติรางวัล</a>
+    <a class="nav active" href="#overview" aria-current="location" data-nav-icon="overview"><span class="menu-icon" aria-hidden="true"></span><span>ภาพรวม</span></a>
+    <a class="nav" href="admin-members.html" data-nav-icon="members"><span class="menu-icon" aria-hidden="true"></span><span>สมาชิก</span></a>
+    <a class="nav" href="#draws" data-nav-icon="draws"><span class="menu-icon" aria-hidden="true"></span><span>จัดการหวย</span></a>
+    <a class="nav" href="admin-credits.html" data-nav-icon="wallet"><span class="menu-icon" aria-hidden="true"></span><span>ฝากถอนเครดิต</span></a>
+    <a class="nav" href="admin-bets.html" data-nav-icon="entries"><span class="menu-icon" aria-hidden="true"></span><span>รายการทดลอง</span></a>
+    <a class="nav" href="admin-prizes.html" data-nav-icon="awards"><span class="menu-icon" aria-hidden="true"></span><span>ประวัติรางวัล</span></a>
   </aside>
   <main class="main">
     <header class="topbar"><span class="muted" id="breadcrumb">ระบบจัดการ / ภาพรวม</span><div class="user"><span class="pill">● เชื่อมฐานข้อมูล</span><span class="avatar">ผ</span><span>ผู้ดูแลระบบ</span></div></header>
@@ -73,7 +75,10 @@ async function loadAdminData(){try{session=JSON.parse(sessionStorage.getItem('le
 function resetDrawForm(){byId('drawForm').reset();byId('drawId').value='';byId('drawStatus').value='open';byId('drawForm').classList.remove('hidden')}
 function editDraw(id){const draw=draws.find(item=>item.id===id);if(!draw)return;byId('drawId').value=draw.id;byId('drawMarket').value=draw.market;byId('drawName').value=draw.draw_name;byId('drawDate').value=draw.draw_date;const closeDate=draw.closes_at?new Date(draw.closes_at):null;byId('drawClosesAt').value=closeDate?new Date(closeDate.getTime()-closeDate.getTimezoneOffset()*60000).toISOString().slice(0,16):'';byId('drawStatus').value=draw.status;byId('drawThree').value=draw.result_three||'';byId('drawTwo').value=draw.result_two||'';byId('drawFull').value=draw.result_full||'';byId('drawForm').classList.remove('hidden');byId('drawForm').scrollIntoView({behavior:'smooth',block:'center'})}
 byId('refreshButton').addEventListener('click',loadAdminData);
-document.querySelectorAll('.nav[href^="#"]').forEach(link=>link.addEventListener('click',()=>{document.querySelectorAll('.nav').forEach(item=>item.classList.remove('active'));link.classList.add('active');byId('breadcrumb').textContent='ระบบจัดการ / '+link.textContent.trim().replace(/^[^\p{L}\p{N}]+/u,'')}));
+const overviewLinks=[...document.querySelectorAll('.sidebar .nav[href^="#"]')];
+function updateOverviewMenu(){const current=overviewLinks.find(link=>link.hash===location.hash)||overviewLinks[0];overviewLinks.forEach(link=>{const active=link===current;link.classList.toggle('active',active);if(active)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current')});byId('breadcrumb').textContent='ระบบจัดการ / '+current.textContent.trim()}
+window.addEventListener('hashchange',updateOverviewMenu);
+updateOverviewMenu();
 byId('newDrawButton').addEventListener('click',resetDrawForm);
 byId('cancelDrawButton').addEventListener('click',()=>byId('drawForm').classList.add('hidden'));
 byId('drawRows').addEventListener('click',async event=>{const button=event.target.closest('button[data-draw-id]');if(!button)return;const id=button.dataset.drawId;if(button.dataset.drawAction==='edit')return editDraw(id);const draw=draws.find(item=>item.id===id);if(!draw||!window.confirm('ต้องการลบ “'+draw.market+' · '+draw.draw_name+'” ใช่หรือไม่?\n\nโพยและประวัติรางวัลเดิมของสมาชิกจะยังคงอยู่'))return;button.disabled=true;try{await adminRequest('POST',{action:'delete_draw',id});toast('ลบงวดหวยแล้ว');await loadAdminData()}catch(error){button.disabled=false;toast(error.message,true)}});
