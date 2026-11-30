@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <title>ยอดเงินรางวัลและประวัติการถูกรางวัล — เลขดี</title>
+  <link rel="stylesheet" href="kanit-font.css">
+  <link rel="stylesheet" href="admin-tables.css">
+</head>
+<body>
+  <div class="shell">
+    <nav class="sidebar" aria-label="เมนูผู้ดูแลระบบ">
+      <div class="brand"><span>ล</span>เลขดี</div>
+      <div class="navlabel">ผู้ดูแลระบบ</div>
+      <a class="nav" href="admin.html">▦ ภาพรวม</a>
+      <a class="nav" href="admin-members.html">♙ สมาชิก</a>
+      <a class="nav" href="admin.html#draws">◈ จัดการหวย</a>
+      <a class="nav" href="admin-credits.html">฿ ฝากถอนเครดิต</a>
+      <a class="nav" href="admin-bets.html">▤ รายการทดลอง</a>
+      <a class="nav" href="admin-prizes.html" aria-current="page">🏆 ประวัติรางวัล</a>
+    </nav>
+    <main>
+      <section class="panel account-gate" id="prizeGate" aria-live="polite">
+        <h1>เข้าสู่ระบบผู้ดูแล</h1>
+        <p id="prizeGateText">กำลังตรวจสอบสิทธิ์ผู้ดูแล…</p>
+        <a class="control" href="admin-login.html">เข้าสู่ระบบแอดมิน</a>
+      </section>
+      <div id="adminPrizeHistory" hidden></div>
+    </main>
+  </div>
+  <script src="prize-history.js?v=admin-prizes"></script>
+</body>
+</html>

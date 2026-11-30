@@ -24,6 +24,7 @@
     <a class="nav" href="#draws">◈ จัดการหวย</a>
     <a class="nav" href="admin-credits.html">฿ ฝากถอนเครดิต</a>
     <a class="nav" href="admin-bets.html">▤ รายการทดลอง</a>
+    <a class="nav" href="admin-prizes.html">🏆 ประวัติรางวัล</a>
   </aside>
   <main class="main">
     <header class="topbar"><span class="muted" id="breadcrumb">ระบบจัดการ / ภาพรวม</span><div class="user"><span class="pill">● เชื่อมฐานข้อมูล</span><span class="avatar">ผ</span><span>ผู้ดูแลระบบ</span></div></header>
@@ -101,14 +102,16 @@ byId('newDrawButton').addEventListener('click',resetDrawForm);
 byId('cancelDrawButton').addEventListener('click',()=>byId('drawForm').classList.add('hidden'));
 byId('drawRows').addEventListener('click',async event=>{const button=event.target.closest('button[data-draw-id]');if(!button)return;const id=button.dataset.drawId;if(button.dataset.drawAction==='edit')return editDraw(id);const draw=draws.find(item=>item.id===id);if(!draw||!window.confirm('ต้องการลบ “'+draw.market+' · '+draw.draw_name+'” ใช่หรือไม่?\n\nโพยและประวัติรางวัลเดิมของสมาชิกจะยังคงอยู่'))return;button.disabled=true;try{await adminRequest('POST',{action:'delete_draw',id});toast('ลบงวดหวยแล้ว');await loadAdminData()}catch(error){button.disabled=false;toast(error.message,true)}});
 byId('drawForm').addEventListener('submit',async event=>{event.preventDefault();const closes=byId('drawClosesAt').value;const data={action:'save_draw',id:byId('drawId').value||undefined,market:byId('drawMarket').value,draw_name:byId('drawName').value.trim(),draw_date:byId('drawDate').value,closes_at:closes?new Date(closes).toISOString():null,status:byId('drawStatus').value,result_three:byId('drawThree').value.trim()||null,result_two:byId('drawTwo').value.trim()||null,result_full:byId('drawFull').value.trim()||null};try{await adminRequest('POST',data);toast(data.id?'บันทึกการแก้ไขงวดแล้ว':'เพิ่มงวดหวยแล้ว');byId('drawForm').classList.add('hidden');await loadAdminData()}catch(error){toast(error.message,true)}});
-if (location.hash === '#tickets') {
+if (location.hash === '#prize-history') {
+  location.replace('admin-prizes.html');
+} else if (location.hash === '#tickets') {
   location.replace('admin-bets.html');
 } else {
   loadAdminData();
   setInterval(() => { if (!document.hidden) renderDraws(); }, 30000);
 }
 </script>
-<script src="admin-announcement.js"></script><script src="prize-history.js"></script></body>
+<script src="admin-announcement.js"></script></body>
 </html>
 
 
