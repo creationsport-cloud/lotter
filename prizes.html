@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <title>ประวัติรางวัลของฉัน — เลขดี</title>
+  <link rel="stylesheet" href="kanit-font.css">
+  <link rel="stylesheet" href="admin-tables.css">
+  <link rel="stylesheet" href="sidebar-menu.css">
+</head>
+<body>
+  <div class="shell">
+    <nav class="sidebar" aria-label="เมนูสมาชิก">
+      <div class="brand"><span>ล</span>เลขดี</div>
+      <div class="navlabel">เมนูสมาชิก</div>
+      <a class="nav" href="index.html" data-nav-icon="overview"><span class="menu-icon" aria-hidden="true"></span><span>หน้าสมาชิก</span></a>
+      <a class="nav" href="bet.html" data-nav-icon="ticket"><span class="menu-icon" aria-hidden="true"></span><span>แทงหวย</span></a>
+      <a class="nav" href="prizes.html" data-nav-icon="awards" aria-current="page"><span class="menu-icon" aria-hidden="true"></span><span>ประวัติรางวัล</span></a>
+      <a class="nav" href="deposit.html" data-nav-icon="deposit"><span class="menu-icon" aria-hidden="true"></span><span>เติมเครดิต</span></a>
+      <a class="nav" href="withdraw.html" data-nav-icon="withdraw"><span class="menu-icon" aria-hidden="true"></span><span>ถอนเครดิต</span></a>
+    </nav>
+    <main>
+      <section class="panel account-gate" id="prizeGate" aria-live="polite">
+        <h1>ประวัติรางวัลของฉัน</h1>
+        <p id="prizeGateText">กำลังตรวจสอบบัญชีสมาชิก…</p>
+        <a class="control" href="auth.html">เข้าสู่ระบบสมาชิก</a>
+      </section>
+      <div id="memberPrizeHistory" hidden></div>
+    </main>
+  </div>
+  <script src="prize-history.js?v=member-prizes"></script>
+</body>
+</html>

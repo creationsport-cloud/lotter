@@ -1,7 +1,8 @@
 (() => {
   const adminHost = document.getElementById('adminPrizeHistory');
   const admin = Boolean(adminHost);
-  const host = adminHost || document.querySelector('main') || document.body;
+  const host = adminHost || document.getElementById('memberPrizeHistory');
+  if (!host) return;
   const gate = document.getElementById('prizeGate');
   const gateText = document.getElementById('prizeGateText');
   const endpoint = 'https://dzbjqmclvgkmrzxkotib.supabase.co/rest/v1/rpc/prize_history';
@@ -11,20 +12,14 @@
 
   const panel = document.createElement('section');
   panel.id = 'prize-history';
-  if (admin) {
-    panel.className = 'panel prize-panel';
-  } else {
-    panel.style.cssText = 'margin:24px auto;padding:24px;border:1px solid #34445f;border-radius:16px;background:#121a2d;color:#f3f6ff;max-width:1400px';
-  }
+  panel.className = 'panel prize-panel';
   panel.setAttribute('aria-labelledby', 'prizeHistoryTitle');
-  const heading = admin ? 'h1' : 'h2';
-  const buttonClass = admin ? 'class="control"' : '';
   panel.innerHTML = `
-    <${heading} id="prizeHistoryTitle">ยอดเงินรางวัลและประวัติการถูกรางวัล</${heading}>
+    <h1 id="prizeHistoryTitle">ยอดเงินรางวัลและประวัติการถูกรางวัล</h1>
     <p>เครดิตรางวัลที่จ่ายเข้าบัญชีแล้ว</p>
     <strong style="font-size:28px;color:#f6c75e" data-total>กำลังโหลด…</strong>
     <p data-count></p>
-    <button type="button" ${buttonClass} data-refresh>↻ รีเฟรชรางวัล</button>
+    <button type="button" class="control" data-refresh>↻ รีเฟรชรางวัล</button>
     <p role="status" class="prize-message" data-message></p>
     <div style="overflow:auto" role="region" aria-label="ตารางประวัติการถูกรางวัล" tabindex="0">
       <table style="width:100%;white-space:nowrap">
@@ -38,9 +33,9 @@
       </table>
     </div>
     <div style="display:flex;align-items:center;flex-wrap:wrap;gap:16px;margin-top:16px">
-      <button type="button" ${buttonClass} data-prev disabled>ก่อนหน้า</button>
+      <button type="button" class="control" data-prev disabled>ก่อนหน้า</button>
       <span data-page aria-live="polite"></span>
-      <button type="button" ${buttonClass} data-next disabled>ถัดไป</button>
+      <button type="button" class="control" data-next disabled>ถัดไป</button>
     </div>
   `;
   host.appendChild(panel);
@@ -59,8 +54,7 @@
   let busy = false;
 
   function showGate(message) {
-    if (!admin) return;
-    adminHost.hidden = true;
+    host.hidden = true;
     gate.hidden = false;
     gateText.textContent = message;
     totalEl.textContent = 'กำลังโหลด…';
@@ -103,7 +97,7 @@
     let session;
     try { session = JSON.parse(sessionStorage.getItem('lekdee-session') || 'null'); } catch {}
     if (!session?.access_token) {
-      showGate('กรุณาเข้าสู่ระบบด้วยบัญชีที่ได้รับสิทธิ์ผู้ดูแล');
+      showGate(admin ? 'กรุณาเข้าสู่ระบบด้วยบัญชีที่ได้รับสิทธิ์ผู้ดูแล' : 'กรุณาเข้าสู่ระบบเพื่อดูประวัติรางวัลของคุณ');
       return;
     }
     busy = true;
@@ -118,8 +112,8 @@
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         const error = data.message || 'โหลดประวัติรางวัลไม่สำเร็จ';
-        if (admin && (response.status === 401 || response.status === 403 ||
-          error === 'ไม่มีสิทธิ์ผู้ดูแล' || error === 'กรุณาเข้าสู่ระบบ')) {
+        if (response.status === 401 || response.status === 403 ||
+          error === 'ไม่มีสิทธิ์ผู้ดูแล' || error === 'กรุณาเข้าสู่ระบบ') {
           showGate(error);
           return;
         }
@@ -128,12 +122,10 @@
       offset = requestedOffset;
       count = data.count;
       render(data);
-      if (admin) {
-        gate.hidden = true;
-        adminHost.hidden = false;
-      }
+      gate.hidden = true;
+      host.hidden = false;
     } catch (error) {
-      if (admin && adminHost.hidden) showGate(error.message);
+      if (host.hidden) showGate(error.message);
       else messageEl.textContent = error.message;
     } finally {
       busy = false;
