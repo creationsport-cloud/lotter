@@ -19,8 +19,8 @@ if(deposit){
   preview.hidden = true;
   Object.assign(preview.style, {
     display: 'block',
-    maxWidth: 'min(160px, 100%)',
-    maxHeight: '200px',
+    maxWidth: 'min(420px, 100%)',
+    maxHeight: '640px',
     margin: '8px 0',
     borderRadius: '8px',
   });
