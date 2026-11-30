@@ -11,7 +11,7 @@
   letter-spacing: .02em;
 }
 
-.sidebar > .nav {
+:is(.sidebar, .credit-nav) > .nav {
   display: flex;
   align-items: center;
   flex: 0 0 auto;
@@ -33,26 +33,26 @@
 
 .sidebar > button.nav { width: 100%; }
 
-.sidebar > .nav:hover {
+:is(.sidebar, .credit-nav) > .nav:hover {
   border-color: #53698f;
   background: #1d2c47;
   color: #fff;
 }
 
-.sidebar > .nav:focus-visible {
+:is(.sidebar, .credit-nav) > .nav:focus-visible {
   outline: 2px solid #ffdb89;
   outline-offset: 2px;
 }
 
-.sidebar > .nav.active,
-.sidebar > .nav[aria-current] {
+:is(.sidebar, .credit-nav) > .nav.active,
+:is(.sidebar, .credit-nav) > .nav[aria-current] {
   border-color: #8c6a35;
   background: linear-gradient(105deg, #322a21, #20273a);
   box-shadow: inset 3px 0 #f6c75e;
   color: #fff3d6;
 }
 
-.sidebar .menu-icon {
+:is(.sidebar, .credit-nav) .menu-icon {
   display: grid;
   flex: 0 0 30px;
   inline-size: 30px;
@@ -63,7 +63,7 @@
   color: #b8d1ff;
 }
 
-.sidebar .menu-icon::before {
+:is(.sidebar, .credit-nav) .menu-icon::before {
   inline-size: 17px;
   block-size: 17px;
   background: currentColor;
@@ -71,10 +71,23 @@
   mask: var(--menu-icon) no-repeat center / contain;
 }
 
-.sidebar > .nav.active .menu-icon,
-.sidebar > .nav[aria-current] .menu-icon {
+:is(.sidebar, .credit-nav) > .nav.active .menu-icon,
+:is(.sidebar, .credit-nav) > .nav[aria-current] .menu-icon {
   background: #4a3923;
   color: #ffdc8e;
+}
+
+.credit-nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 26px;
+}
+
+.credit-nav > .nav { margin: 0; }
+
+@media (max-width: 620px) {
+  .credit-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 [data-nav-icon="overview"] {
@@ -101,7 +114,13 @@
 [data-nav-icon="members"] {
   --menu-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='8' r='3'/%3E%3Cpath d='M4 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m1-14a3 3 0 0 1 0 6m1 3a4 4 0 0 1 2 3v2'/%3E%3C/svg%3E");
 }
+[data-nav-icon="deposit"] {
+  --menu-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Cpath d='M8 12h8m-4-4v8'/%3E%3C/svg%3E");
+}
+[data-nav-icon="withdraw"] {
+  --menu-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Cpath d='M8 12h8'/%3E%3C/svg%3E");
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .sidebar > .nav { transition: none; }
+  :is(.sidebar, .credit-nav) > .nav { transition: none; }
 }
